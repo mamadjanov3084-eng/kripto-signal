@@ -36,8 +36,8 @@ async function aiRoute(env, ctx, url) {
 
   const hit = mem.get(key);
   if (hit) return json(hit, 200, {'x-cache': 'mem'});
-  const cacheReq = new Request(`https://kripto-signal.cache/ai/${hour}/${await sha(coins.join(','))}`);
-  try { const c = await caches.default.match(cacheReq); if (c) { const body = await c.json(); mem.set(key, body); return json(body, 200, {'x-cache': 'edge'}); } } catch {}
+  const cacheReq = new Request(`https://kripto-signal.cache/ai-v3/${hour}/${await sha(coins.join(','))}`);
+  try { const c = await caches.default.match(cacheReq); if (c) { const body = await c.json(); if (body.summary_uz || Object.keys(body.coins || {}).length) { mem.set(key, body); return json(body, 200, {'x-cache': 'edge'}); } } } catch {}
 
   const news = await loadNews();
   let body = {ok: true, ai: false, at: new Date().toISOString(), news, coins: {}, market: 0, summary_uz: ''};

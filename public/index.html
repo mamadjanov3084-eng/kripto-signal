@@ -490,7 +490,7 @@ async function loadAI(list) {
   try {
     const j = await getJSON(API.ai(list.map(c => c.symbol.toUpperCase())), 70000);
     if (!j?.ok) throw new Error('javob yo\'q');
-    state.ai = j; state.aiAt = Date.now();
+    state.ai = j; state.aiAt = (j.ai && (j.summary_uz || Object.keys(j.coins || {}).length)) ? Date.now() : Date.now() - 27 * 60000;  /* empty answer: try again in ~3 minutes */
     state.news = (j.news || []).map(n => ({title: n.title, url: n.url, source: n.source, published_on: n.ts, s: n.s}));
     if (state.last) state.last.news = state.news;
     rebuild();
