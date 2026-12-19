@@ -24,6 +24,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/api/ai') return aiRoute(env, ctx, url);
+    if (url.pathname === '/api/macro') return macroRoute(ctx);
     if (url.pathname === '/api/health') return json({ok: true, ai: !!env.DEEPSEEK_API_KEY, at: new Date().toISOString()});
     return env.ASSETS.fetch(req);
   },
@@ -157,4 +158,55 @@ function clean(o, coins, news, model) {
   news.forEach((n, i) => { const s = Math.sign(num(hs[i] ?? hs[String(i)])); if (s) n.s = s; });
   const sum = o.summary_uz ?? o.summary ?? o.xulosa ?? o.summaryUz ?? o.market_summary ?? '';
   return {coins: cs, market: Math.round(num(typeof o.market === 'object' ? o.market?.s ?? o.market?.score : o.market) * 100) / 100, summary_uz: str(typeof sum === 'string' ? sum : sum?.text, 600), model};
+}
+
+/* ---------- /api/macro: multi-year daily data for the market-direction model ----------
+   BTC daily candles (Coinbase Exchange, public), S&P 500 and broad dollar index (FRED, St. Louis Fed),
+   Fear & Greed index full history (alternative.me). Cached for 6 hours. */
+let macroMem = null;
+async function macroRoute(ctx) {
+  const slot = Math.floor(Date.now() / (6 * 3600e3));
+  if (macroMem?.slot === slot) return json(macroMem.body, 200, {'x-cache': 'mem'});
+  const cacheReq = new Request(`https://kripto-signal.cache/macro-v1/${slot}`);
+  try { const c = await caches.default.match(cacheReq); if (c) { const body = await c.json(); macroMem = {slot, body}; return json(body, 200, {'x-cache': 'edge'}); } } catch {}
+  const [btc, spx, dxy, fng] = await Promise.allSettled([btcDaily(2400), fred('SP500'), fred('DTWEXBGS'), fngAll()]);
+  const body = {ok: true, at: new Date().toISOString(),
+    btc: btc.status === 'fulfilled' ? btc.value : [], spx: spx.status === 'fulfilled' ? spx.value : [],
+    dxy: dxy.status === 'fulfilled' ? dxy.value : [], fng: fng.status === 'fulfilled' ? fng.value : [],
+    errors: [['btc', btc], ['spx', spx], ['dxy', dxy], ['fng', fng]].filter(([, r]) => r.status !== 'fulfilled').map(([k, r]) => k + ': ' + String(r.reason?.message || r.reason).slice(0, 120))};
+  if (body.btc.length > 400) {
+    macroMem = {slot, body};
+    try { ctx.waitUntil(caches.default.put(cacheReq, new Response(JSON.stringify(body), {headers: {'content-type': 'application/json', 'cache-control': 'max-age=21600'}}))); } catch {}
+  }
+  return json(body);
+}
+const DAY = 86400;
+async function getJ(u) { const r = await fetch(u, {headers: {'user-agent': 'Mozilla/5.0 (compatible; KriptoSignal/1.0)', accept: 'application/json'}}); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + u.split('?')[0]); return r.json(); }
+async function btcDaily(days) {
+  const now = Math.floor(Date.now() / 1000 / DAY) * DAY, out = new Map();
+  for (let end = now; end > now - days * DAY; end -= 300 * DAY) {
+    const start = end - 299 * DAY;
+    const rows = await getJ(`https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start=${new Date(start * 1000).toISOString()}&end=${new Date(end * 1000).toISOString()}`);
+    if (!Array.isArray(rows) || !rows.length) break;
+    for (const r of rows) out.set(Math.floor(r[0] / DAY), [Math.floor(r[0] / DAY), +r[4], Math.round(+r[5])]);
+  }
+  if (out.size < 100) throw new Error('Coinbase: kam ma\'lumot');
+  return [...out.values()].sort((a, b) => a[0] - b[0]);
+}
+async function fred(id) {
+  const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, {headers: {'user-agent': 'Mozilla/5.0 (compatible; KriptoSignal/1.0)'}});
+  if (!r.ok) throw new Error('FRED ' + id + ' HTTP ' + r.status);
+  const out = [];
+  for (const line of (await r.text()).split('\n').slice(1)) {
+    const [d, v] = line.trim().split(','); const x = +v;
+    if (d && isFinite(x) && x > 0) out.push([Math.floor(Date.parse(d + 'T00:00:00Z') / 1000 / DAY), x]);
+  }
+  if (out.length < 100) throw new Error('FRED ' + id + ': kam ma\'lumot');
+  return out.slice(-3000);
+}
+async function fngAll() {
+  const j = await getJ('https://api.alternative.me/fng/?limit=0&format=json');
+  const out = (j?.data || []).map(x => [Math.floor(+x.timestamp / DAY), +x.value]).filter(x => isFinite(x[1]));
+  if (out.length < 100) throw new Error('F&G: kam ma\'lumot');
+  return out.sort((a, b) => a[0] - b[0]);
 }

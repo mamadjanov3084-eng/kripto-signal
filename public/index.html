@@ -72,6 +72,33 @@ button:focus-visible,a:focus-visible,tr:focus-visible,.coin:focus-visible{outlin
 </header>
 
 <style>
+#market{padding:28px 0 4px}
+#market .mbox{background:var(--card);border-radius:18px;padding:22px}
+#market .mhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+#market h2{font-size:26px}
+#m-tag{font:700 16px Inter,sans-serif;border-radius:30px;padding:8px 16px;color:#fff;background:var(--wait)}
+#m-lead{font-size:17px;margin:10px 0 0;max-width:80ch}
+.mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;margin-top:16px}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+#mchart{width:100%;height:240px;display:block}
+#m-stats{margin-top:16px}
+#market h3{font-size:18px;margin-bottom:6px}
+</style>
+<section id="market" hidden>
+  <div class="wrap"><div class="mbox">
+    <div class="mhead"><h2>Bozor yo'nalishi</h2><span id="m-tag">Hisoblanmoqda…</span></div>
+    <p id="m-lead">Bitcoin va butun bozor uchun "hozir olishga qulay paytmi" degan savolga javob: Bitcoin'ning 6 yillik kunlik tarixi, qo'rquv indeksi, AQSh aksiyalar bozori va dollar kursi asosida.</p>
+    <div class="mgrid">
+      <div><svg id="mchart" role="img" aria-label="Bitcoin narxi va model signallari"></svg>
+        <div class="legend"><span><i style="background:var(--ink)"></i>Bitcoin narxi (1 yil)</span><span><i style="background:var(--up)"></i>Model: qulay</span><span><i style="background:var(--dn)"></i>Model: xavfli</span></div></div>
+      <div><h3>Bahoga nima ta'sir qildi</h3><div id="m-factors"></div></div>
+    </div>
+    <div class="cards4" id="m-stats"></div>
+    <p class="note" id="m-note"></p>
+  </div></div>
+</section>
+
+<style>
 #boards{padding:28px 0 8px}
 #boards .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 @media(max-width:900px){#boards .cols{grid-template-columns:minmax(0,1fr)}}
@@ -251,6 +278,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color
         <li>Narxlar, hajm, 7 kunlik grafik va fyuchers funding: CoinGecko.</li>
         <li>90 kunlik soatlik tarix (model o'qitish uchun): CoinGecko. U birinchi ochilishda bir marta yuklanadi, brauzerda saqlanadi va keyin har daqiqada o'zi yangilanib boradi.</li>
         <li>Qo'rquv va ochko'zlik indeksi: alternative.me.</li>
+        <li>"Bozor yo'nalishi" uchun: Bitcoin'ning ~6.5 yillik kunlik narxi (Coinbase), S&P 500 va dollar indeksi (FRED, AQSh Federal rezerv banki), qo'rquv indeksining 2018-yildan beri tarixi. Har 6 soatda yangilanadi.</li>
         <li>Yangiliklar: CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine. Ularni har soatda DeepSeek AI o'qib baholaydi. AI kaliti saytda emas, Cloudflare serverida yashirin saqlanadi.</li>
         <li>Barcha manbalar bepul, kalit talab qilinmaydi. Narxlar har daqiqada, umumiy bozor, funding va qo'rquv indeksi har 5 daqiqada yangilanadi. Model soatda bir marta qayta o'qitiladi.</li>
       </ul>
@@ -471,7 +499,7 @@ async function load() {
     showErr(errs);
     if (!worker && list.some(needsHistory)) worker = historyWorker();
     saveHistory(); render();
-    loadAI(list);
+    loadAI(list); loadMacro();
   } catch (e) {
     errs.push('Kutilmagan xato: ' + (e?.message || e)); showErr(errs);
   } finally {
@@ -766,6 +794,187 @@ function saveHistory() {
   writeJ(HKEY, h.filter(x => x.t > now - 40 * 24 * H).slice(-9000));
 }
 
+/* ---------- Market direction: "is it a good time to buy BTC / crypto at all?" ----------
+   Daily data from /api/macro (BTC 2400 days, S&P 500, dollar index, Fear & Greed history).
+   Logistic regression, walk-forward tested: every 60 days it is refit only on the past and predicts the next 60 days. */
+const MF = [
+  {k: 'r1', lb: 'Bitcoin, 1 kun'}, {k: 'r7', lb: 'Bitcoin, 7 kun'}, {k: 'r30', lb: 'Bitcoin, 30 kun'}, {k: 'r90', lb: 'Bitcoin, 90 kun'},
+  {k: 'ma50', lb: '50 kunlik o\'rtachaga nisbatan'}, {k: 'ma200', lb: '200 kunlik o\'rtachaga nisbatan'}, {k: 'vol30', lb: 'Tebranish (30 kun)'},
+  {k: 'fng', lb: 'Qo\'rquv va ochko\'zlik'}, {k: 'fng7', lb: 'Qo\'rquv indeksi o\'zgarishi'}, {k: 'spx20', lb: 'S&P 500, 1 oy'}, {k: 'spxma', lb: 'S&P 500 trendi'},
+  {k: 'dxy20', lb: 'Dollar indeksi, 1 oy'}, {k: 'vr', lb: 'Bitcoin savdo hajmi'}
+];
+const M_UP = 0.58, M_DN = 0.42;
+let macroBusy = false;
+async function loadMacro() {
+  if (location.protocol === 'file:' || macroBusy || (state.macro && Date.now() - state.macroAt < 6 * H)) return;
+  macroBusy = true; $('market').hidden = false;
+  try {
+    const j = await getJSON('/api/macro', 90000);
+    if (!j?.ok || !Array.isArray(j.btc) || j.btc.length < 500) throw new Error(j?.errors?.join('; ') || 'ma\'lumot kam');
+    state.macro = j; state.macroAt = Date.now();
+    await sleep(30);
+    state.mm = computeMacro(j);
+    renderMacro();
+  } catch (e) {
+    $('m-tag').textContent = 'Ma\'lumot olinmadi'; $('m-lead').textContent = 'Bozor yo\'nalishi uchun ko\'p yillik ma\'lumot hozir olinmadi (' + (e?.message || 'xato') + '). Sahifa keyinroq qayta urinadi.';
+    state.macroAt = Date.now() - 5.5 * H;
+  } finally { macroBusy = false; }
+}
+function seriesMap(rows) { const m = new Map(); for (const [d, v] of rows || []) m.set(d, v); return m; }
+function computeMacro(j) {
+  const d0 = j.btc[0][0], dN = Math.max(j.btc[j.btc.length - 1][0], Math.floor(Date.now() / 864e5)), n = dN - d0 + 1;
+  const bm = new Map(j.btc.map(r => [r[0], r])), sm = seriesMap(j.spx), xm = seriesMap(j.dxy), fm = seriesMap(j.fng);
+  const C = new Array(n), V = new Array(n), S = new Array(n), X = new Array(n), F = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const d = d0 + i, b = bm.get(d);
+    C[i] = b ? b[1] : C[i - 1]; V[i] = b ? b[2] : V[i - 1];
+    S[i] = sm.has(d) ? sm.get(d) : S[i - 1]; X[i] = xm.has(d) ? xm.get(d) : X[i - 1]; F[i] = fm.has(d) ? fm.get(d) : F[i - 1];
+  }
+  const hasS = (j.spx || []).length > 300, hasX = (j.dxy || []).length > 300;
+  const L = (a, i, k) => i - k >= 0 && a[i] > 0 && a[i - k] > 0 ? Math.log(a[i] / a[i - k]) : NaN;
+  const mean = (a, i, k) => { let s2 = 0, m = 0; for (let t = i - k + 1; t <= i; t++) if (a[t] > 0) { s2 += a[t]; m++; } return m > k * 0.6 ? s2 / m : NaN; };
+  function feat(i, Ci, Vi) {
+    const c = Ci ?? C[i];
+    const cc = Ci != null ? (a => { const b = a.slice(); b[i] = Ci; return b; })(C) : C;
+    if (i < 200) return null;
+    let s2 = 0, s3 = 0, m = 0; for (let t = i - 29; t <= i; t++) { const r = L(cc, t, 1); if (isFinite(r)) { s2 += r; s3 += r * r; m++; } }
+    const x = {
+      r1: L(cc, i, 1), r7: L(cc, i, 7), r30: L(cc, i, 30), r90: L(cc, i, 90),
+      ma50: c / mean(cc, i, 50) - 1, ma200: c / mean(cc, i, 200) - 1, vol30: m > 20 ? Math.sqrt(Math.max(s3 / m - (s2 / m) ** 2, 0)) : NaN,
+      fng: F[i] != null ? (F[i] - 50) / 25 : NaN, fng7: F[i] != null && F[i - 7] != null ? (F[i] - F[i - 7]) / 25 : NaN,
+      spx20: hasS ? L(S, i, 28) : 0, spxma: hasS ? S[i] / mean(S, i, 70) - 1 : 0, dxy20: hasX ? L(X, i, 28) : 0,
+      vr: (() => { const a = mean(V, i, 7), b = mean(V, i, 90); return a > 0 && b > 0 ? Math.log(a / b) : 0; })()
+    };
+    for (const f of MF) if (!isFinite(x[f.k])) return null;
+    return x;
+  }
+  const rows = [];
+  for (let i = 200; i < n; i++) { const f = feat(i); if (f) rows.push({i, x: MF.map(F2 => f[F2.k])}); }
+  const lastI = n - 1;
+  /* logistic regression with L2, Newton steps */
+  function fitLR(R2, H, lam) {
+    const p = MF.length, mu = new Array(p).fill(0), sd = new Array(p).fill(0);
+    for (const r of R2) r.x.forEach((v, k) => mu[k] += v / R2.length);
+    for (const r of R2) r.x.forEach((v, k) => sd[k] += (v - mu[k]) ** 2 / R2.length);
+    sd.forEach((v, k) => sd[k] = Math.sqrt(v) || 1);
+    const Z = R2.map(r => [1, ...r.x.map((v, k) => (v - mu[k]) / sd[k])]), Y = R2.map(r => C[r.i + H] > C[r.i] ? 1 : 0);
+    let w = new Array(p + 1).fill(0);
+    for (let it = 0; it < 8; it++) {
+      const A = Array.from({length: p + 1}, () => new Array(p + 1).fill(0)), g = new Array(p + 1).fill(0);
+      Z.forEach((z, q) => {
+        const e = 1 / (1 + Math.exp(-dot(w, z))), wt = Math.max(e * (1 - e), 1e-6);
+        for (let a = 0; a <= p; a++) { g[a] += (Y[q] - e) * z[a]; for (let b = a; b <= p; b++) A[a][b] += wt * z[a] * z[b]; }
+      });
+      for (let a = 0; a <= p; a++) { for (let b = 0; b < a; b++) A[a][b] = A[b][a]; if (a) { A[a][a] += lam; g[a] -= lam * w[a]; } }
+      const step = solve(A, g); w = w.map((v, k) => v + step[k]);
+      if (step.reduce((s2, v) => s2 + Math.abs(v), 0) < 1e-5) break;
+    }
+    return {w, mu, sd, H, lam};
+  }
+  const prob = (m, x) => 1 / (1 + Math.exp(-dot(m.w, [1, ...x.map((v, k) => (v - m.mu[k]) / m.sd[k])])));
+  const CONF = [];
+  for (const H of [7, 14, 30]) for (const lam of [0.5, 5]) CONF.push({H, lam});
+  const first = rows[0].i, oosStart = first + 730, STEP = 60;
+  const oos = CONF.map(() => new Map());
+  for (let b = oosStart; b < lastI; b += STEP) {
+    CONF.forEach((cf, ci) => {
+      const tr = rows.filter(r => r.i + cf.H <= b - 1);
+      if (tr.length < 400) return;
+      const m = fitLR(tr, cf.H, cf.lam);
+      for (const r of rows) if (r.i >= b && r.i < b + STEP && r.i + cf.H <= lastI) oos[ci].set(r.i, prob(m, r.x));
+    });
+  }
+  function score(ci, from, to) {
+    const H2 = CONF[ci].H, ps = [...oos[ci]].filter(([i]) => i >= from && i < to);
+    if (ps.length < 60) return null;
+    const ys = ps.map(([i]) => C[i + H2] > C[i] ? 1 : 0), base = ys.reduce((a, b) => a + b, 0) / ys.length;
+    let brier = 0, brier0 = 0, ok = 0, bu = 0, bn = 0, sd2 = 0, sn = 0, strat = 0, hold = 0, eq = 0, peak = 0, dd = 0, eqH = 0, peakH = 0, ddH = 0;
+    ps.forEach(([i, p], q) => {
+      const y = ys[q]; brier += (p - y) ** 2; brier0 += (base - y) ** 2; if ((p >= 0.5) === (y === 1)) ok++;
+      if (p >= M_UP) { bn++; bu += y; } if (p <= M_DN) { sn++; sd2 += 1 - y; }
+      const r1 = i + 1 <= lastI ? Math.log(C[i + 1] / C[i]) : 0;
+      if (p >= 0.5) strat += r1; hold += r1;
+      eq = strat; peak = Math.max(peak, eq); dd = Math.min(dd, eq - peak); eqH = hold; peakH = Math.max(peakH, eqH); ddH = Math.min(ddH, eqH - peakH);
+    });
+    return {n: ps.length, base, bss: 1 - brier / brier0, acc: ok / ps.length, buyHit: bn ? bu / bn : null, bn, sellHit: sn ? sd2 / sn : null, sn,
+      strat: (Math.exp(strat) - 1) * 100, hold: (Math.exp(hold) - 1) * 100, dd: (Math.exp(dd) - 1) * 100, ddH: (Math.exp(ddH) - 1) * 100, days: to - from};
+  }
+  const oosEnd = lastI, mid = oosStart + Math.floor((oosEnd - oosStart) / 2);
+  const res = CONF.map((cf, ci) => ({cf, ci, sel: score(ci, oosStart, mid), fin: score(ci, mid, oosEnd)})).filter(r => r.sel && r.fin);
+  if (!res.length) return null;
+  res.sort((a, b) => b.sel.bss - a.sel.bss);
+  const best = res[0], fin = best.fin;
+  const edge = fin.bss > 0 && fin.buyHit != null && fin.bn >= 20 && fin.buyHit - fin.base >= 0.04;
+  const finalModel = fitLR(rows.filter(r => r.i + best.cf.H <= lastI), best.cf.H, best.cf.lam);
+  return {C, F, S, X, d0, n, lastI, feat, prob, model: finalModel, best, edge, res, oos: oos[best.ci], hasS, hasX, mid};
+}
+function predictToday() {
+  const mm = state.mm; if (!mm) return null;
+  const btc = state.coins.find(c => c.id === 'bitcoin');
+  const live = btc?.price > 0 && Math.abs(btc.price / mm.C[mm.lastI] - 1) < 0.1 ? btc.price : null;  /* use the live price only if it agrees with the daily series */
+  const f = mm.feat(mm.lastI, live);
+  if (!f) return null;
+  const x = MF.map(F2 => f[F2.k]), p = mm.prob(mm.model, x);
+  const parts = MF.map((F2, k) => ({k: F2.k, lb: F2.lb, v: f[F2.k], pts: mm.model.w[k + 1] * (x[k] - mm.model.mu[k]) / mm.model.sd[k]}));
+  return {p, f, parts};
+}
+function mDesc(k, v, f) {
+  const pc = x => pct((Math.exp(x) - 1) * 100), pr = x => pct(x * 100);
+  switch (k) {
+    case 'r1': return `Bitcoin oxirgi kunda ${pc(v)}`;
+    case 'r7': return `Bitcoin 7 kunda ${pc(v)}`;
+    case 'r30': return `Bitcoin 30 kunda ${pc(v)}`;
+    case 'r90': return `Bitcoin 90 kunda ${pc(v)}`;
+    case 'ma50': return `Narx 50 kunlik o'rtachadan ${pr(v)} ${v >= 0 ? 'yuqori' : 'past'}`;
+    case 'ma200': return `Narx 200 kunlik o'rtachadan ${pr(v)} ${v >= 0 ? 'yuqori' : 'past'}`;
+    case 'vol30': return `Kunlik tebranish ±${(v * 100).toFixed(1)}%`;
+    case 'fng': { const x = Math.round(v * 25 + 50); return `Qo'rquv indeksi ${x} (${x < 25 ? 'kuchli qo\'rquv' : x < 45 ? 'qo\'rquv' : x <= 55 ? 'neytral' : x <= 75 ? 'ochko\'zlik' : 'kuchli ochko\'zlik'})`; }
+    case 'fng7': return `Qo'rquv indeksi 7 kunda ${v >= 0 ? '+' : ''}${Math.round(v * 25)} ball`;
+    case 'spx20': return `AQSh aksiyalari (S&P 500) oyda ${pc(v)}`;
+    case 'spxma': return `S&P 500 o'rtachasidan ${pr(v)} ${v >= 0 ? 'yuqori' : 'past'}`;
+    case 'dxy20': return `Dollar indeksi oyda ${pc(v)}`;
+    case 'vr': return `Bitcoin savdo hajmi odatdagidan ${Math.exp(v).toFixed(1)}×`;
+  }
+  return '';
+}
+function renderMacro() {
+  const mm = state.mm, el = $('market'); if (!mm) { if (state.macro) { $('m-tag').textContent = 'Yetarli ma\'lumot yo\'q'; } return; }
+  el.hidden = false;
+  const t = predictToday(); if (!t) return;
+  const H2 = mm.best.cf.H, fin = mm.best.fin, p = t.p;
+  const st = !mm.edge ? {t: 'Model ishonchli emas', c: 'var(--wait)'} : p >= M_UP ? {t: 'Olishga qulay payt', c: 'var(--up)'} : p <= M_DN ? {t: 'Xavfli payt, kutgan ma\'qul', c: 'var(--dn)'} : {t: 'Neytral: aniq ustunlik yo\'q', c: 'var(--wait)'};
+  $('m-tag').textContent = st.t; $('m-tag').style.background = st.c;
+  $('m-lead').textContent = `Model bo'yicha Bitcoin narxi keyingi ${H2} kunda ${P0(p * 100)} ehtimol bilan o'sadi (tarixda bunday muddatda o'sish ulushi ${P0(fin.base * 100)}). ` +
+    (mm.edge ? `Model tekshiruvda o'zini ko'rsatdi: u "qulay" degan kunlarda Bitcoin ${P0(fin.buyHit * 100)} holatda o'sgan.` : `Lekin model tekshiruvda tasodifdan aniq yaxshi bo'lmadi, shuning uchun bu raqamga tayanmang.`);
+  const top = [...t.parts].sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, 7), mx = Math.max(...top.map(x => Math.abs(x.pts)), 1e-9);
+  $('m-factors').innerHTML = top.map(x => `<div class="f"><div class="lb"><b>${esc(mDesc(x.k, x.v, t.f))}</b><span>${esc(x.lb)}</span></div><div class="fb"><i style="${x.pts >= 0 ? 'left:50%' : 'right:50%'};width:${(Math.abs(x.pts) / mx * 50).toFixed(1)}%;background:${x.pts >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><div class="v ${cls(x.pts)}">${x.pts > 0 ? '+' : ''}${x.pts.toFixed(2)}</div></div>`).join('');
+  $('m-stats').innerHTML = `
+  <div class="stat"><span>"Qulay" kunlarda Bitcoin o'sdi</span><b class="${fin.buyHit != null && fin.buyHit > fin.base ? 'up' : 'dn'}">${fin.buyHit == null ? '—' : P0(fin.buyHit * 100)}</b><span>${fin.bn} kun; oddiy holatda ${P0(fin.base * 100)}</span></div>
+  <div class="stat"><span>"Xavfli" kunlarda Bitcoin tushdi</span><b class="${fin.sellHit != null && fin.sellHit > 1 - fin.base ? 'up' : 'dn'}">${fin.sellHit == null ? '—' : P0(fin.sellHit * 100)}</b><span>${fin.sn} kun; oddiy holatda ${P0((1 - fin.base) * 100)}</span></div>
+  <div class="stat"><span>Model bo'yicha ushlab turish</span><b class="${cls(fin.strat)}">${pct(fin.strat, 0)}</b><span>eng katta tushish ${pct(fin.dd, 0)}</span></div>
+  <div class="stat"><span>Doim ushlab turish (taqqoslash)</span><b class="${cls(fin.hold)}">${pct(fin.hold, 0)}</b><span>eng katta tushish ${pct(fin.ddH, 0)}</span></div>`;
+  $('m-note').textContent = `Tekshiruv: model har 60 kunda faqat o'tmish ma'lumotida qayta o'qitilib, keyingi 60 kunni bashorat qilgan. 6 ta variant (7, 14, 30 kunlik muddat × 2 sozlama) dastlabki davrda solishtirildi, eng yaxshisi (${H2} kunlik) oxirgi ${fin.days} kunda yakuniy tekshirildi; yuqoridagi raqamlar o'sha davrniki. "Model bo'yicha ushlab turish" = model ehtimoli 50% dan yuqori kunlarda Bitcoin ushlab turilganda, aks holda naqd pulda turilganda olingan natija (komissiyasiz). ` +
+    (mm.hasS ? '' : 'S&P 500 ma\'lumoti olinmadi. ') + (mm.hasX ? '' : 'Dollar indeksi olinmadi. ');
+  drawMacroChart();
+}
+function drawMacroChart() {
+  const mm = state.mm, svg = $('mchart'); if (!mm || $('market').hidden) return;
+  const W = svg.clientWidth || 600, Hh = svg.clientHeight || 240, pl = 8, pr = 64, pt = 10, pb = 34;
+  const from = Math.max(0, mm.lastI - 365), C = mm.C.slice(from, mm.lastI + 1), n = C.length;
+  const lo = Math.min(...C), hi = Math.max(...C);
+  const Xp = i => pl + i / (n - 1) * (W - pl - pr), Y = v => pt + (1 - (v - lo) / (hi - lo || 1)) * (Hh - pt - pb);
+  const path = C.map((v, i) => (i ? 'L' : 'M') + Xp(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+  const bw = Math.max((W - pl - pr) / n, 1);
+  let strip = '';
+  for (let i = 0; i < n; i++) { const p = mm.oos.get(from + i); if (p == null) continue; const c = p >= M_UP ? 'var(--up)' : p <= M_DN ? 'var(--dn)' : null; if (c) strip += `<rect x="${(Xp(i) - bw / 2).toFixed(1)}" y="${Hh - pb + 6}" width="${(bw + 0.3).toFixed(1)}" height="10" fill="${c}"/>`; }
+  const ticks = [lo, (lo + hi) / 2, hi];
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  svg.innerHTML = ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W - pr + 6}" y="${Y(v) + 4}" font-size="12" fill="var(--mute)">${esc(fmtP(v))}</text>`).join('') +
+    `<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="2"/>` + strip +
+    `<text x="${pl}" y="${Hh - 2}" font-size="12" fill="var(--mute)">1 yil oldin</text><text x="${W - pr}" y="${Hh - 2}" font-size="12" fill="var(--mute)" text-anchor="end">bugun</text>`;
+}
+const ro2 = new ResizeObserver(drawMacroChart); ro2.observe($('mchart'));
+
 /* ---------- render ---------- */
 function showErr(e) { const el = $('err'); el.style.display = e.length ? 'block' : 'none'; el.innerHTML = e.map(esc).join('<br>'); }
 const P0 = x => x == null ? '—' : Math.round(x) + '%';
@@ -801,7 +1010,7 @@ function render() {
   $('all-h').textContent = `Barcha ${cs.length} ta tanga`;
   $('sub-buy').textContent = `Keyingi ${hIn(HZ).replace('da', '')} ichida boshqalardan yaxshiroq bo'lishi kutilayotganlar`;
   $('sub-sell').textContent = `Keyingi ${hIn(HZ).replace('da', '')} ichida boshqalardan yomonroq bo'lishi kutilayotganlar`;
-  renderTable(); renderCheck(); renderHistory(); renderNews(); renderAI();
+  renderTable(); renderCheck(); renderHistory(); renderNews(); renderAI(); renderMacro();
   $('foot').textContent = `Manbalar: CoinGecko, alternative.me, yangiliklar saytlari, DeepSeek AI. Oxirgi yangilanish: ${tstr(state.fetchedAt)}. Narxlar har daqiqada, umumiy bozor ma'lumotlari har 5 daqiqada, AI tahlili har soatda yangilanadi.`;
   if (state.sel) openDetail(state.sel, false);
 }
