@@ -100,9 +100,9 @@ button:focus-visible,a:focus-visible,tr:focus-visible,.coin:focus-visible{outlin
 <section id="boards">
   <div class="wrap">
     <div class="cols">
-      <div class="col buy"><h2><span class="dot"></span>Sotib olishga mos <span class="n" id="n-buy"></span></h2><p class="sub">Keyingi 24 soatda boshqalardan yaxshiroq bo'lishi kutilayotganlar</p><div id="l-buy"></div></div>
+      <div class="col buy"><h2><span class="dot"></span>Sotib olishga mos <span class="n" id="n-buy"></span></h2><p class="sub" id="sub-buy">Boshqalardan yaxshiroq bo'lishi kutilayotganlar</p><div id="l-buy"></div></div>
       <div class="col wait"><h2><span class="dot"></span>Kutish <span class="n" id="n-wait"></span></h2><p class="sub">Aniq ustunlik ko'rinmayotganlar</p><div id="l-wait"></div></div>
-      <div class="col sell"><h2><span class="dot"></span>Sotish yoki chetlab o'tish <span class="n" id="n-sell"></span></h2><p class="sub">Keyingi 24 soatda boshqalardan yomonroq bo'lishi kutilayotganlar</p><div id="l-sell"></div></div>
+      <div class="col sell"><h2><span class="dot"></span>Sotish yoki chetlab o'tish <span class="n" id="n-sell"></span></h2><p class="sub" id="sub-sell">Boshqalardan yomonroq bo'lishi kutilayotganlar</p><div id="l-sell"></div></div>
     </div>
   </div>
 </section>
@@ -195,17 +195,17 @@ td.nm img{width:22px;height:22px;border-radius:50%;flex:none}
     <p class="mute" style="margin:-4px 0 14px" id="bt-lead">Model tarixning eski qismida o'qitiladi, keyin u hech ko'rmagan oxirgi kunlarda tekshiriladi.</p>
     <div class="cards4" id="bt"></div>
     <p class="note" id="bt-note"></p>
-    <div id="calib"><h3>Ball va haqiqiy natija</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Tekshiruv davrida har bir ball guruhidagi tangalarning 24 soatdan keyin narxi o'sgan holatlar ulushi. Kartalardagi "o'sish ehtimoli" shu jadvaldan olinadi.</p><div id="cb"></div></div>
-    <div id="rules"><h3>Hozir bozorda nima ishlayapti</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Model oxirgi 90 kunda qaysi belgilar keyingi 24 soatni yaxshiroq oldindan aytganini o'zi topdi. Ustun qanchalik uzun bo'lsa, o'sha belgi shunchalik muhim.</p><div id="rl"></div></div>
+    <div id="calib"><h3>Ball va haqiqiy natija</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Yakuniy tekshiruv davrida har bir ball guruhidagi tangalarning tanlangan muddatdan keyin narxi o'sgan holatlar ulushi. Kartalardagi "o'sish ehtimoli" shu jadvaldan olinadi.</p><div id="cb"></div></div>
+    <div id="rules"><h3>Hozir bozorda nima ishlayapti</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Model tanlangan variantda qaysi belgilar kelajakni yaxshiroq oldindan aytganini o'zi topdi. Ustun qanchalik uzun bo'lsa, o'sha belgi shunchalik muhim.</p><div id="rl"></div></div>
   </div>
 </section>
 
 <section id="hist">
   <div class="wrap">
     <h2>Signallar tarixi</h2>
-    <p class="mute" style="margin:-4px 0 14px">Sahifa har soatda signallarni shu kompyuterda saqlab boradi va 24 soatdan keyin natijasini tekshiradi. Sahifani qanchalik ko'p ochsangiz, bu statistika shunchalik aniq bo'ladi.</p>
+    <p class="mute" style="margin:-4px 0 14px">Sahifa har soatda signallarni shu kompyuterda saqlab boradi va tanlangan muddat (1, 3 yoki 7 kun) o'tgach natijasini tekshiradi. Sahifani qanchalik ko'p ochsangiz, bu statistika shunchalik aniq bo'ladi.</p>
     <div class="cards3" id="hs"></div>
-    <div class="scroll" style="margin-top:14px"><table id="htbl"><thead><tr><th>Vaqt</th><th>Tanga</th><th>Signal</th><th class="num">Narx</th><th class="num">24 soatdan keyin</th><th class="num">Bozor o'rtachasi</th><th>Natija</th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll" style="margin-top:14px"><table id="htbl"><thead><tr><th>Vaqt</th><th>Tanga</th><th>Signal</th><th class="num">Narx</th><th class="num">Muddat tugagach</th><th class="num">Bozor o'rtachasi</th><th>Natija</th></tr></thead><tbody></tbody></table></div>
     <button id="clr" class="more" type="button" style="margin-top:12px;max-width:260px">Tarixni tozalash</button>
   </div>
 </section>
@@ -239,9 +239,9 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color
     <h2>Qanday ishlaydi</h2>
     <details><summary>Ball qanday hisoblanadi</summary>
       <p>Har bir tanga uchun har soatda 10 ta belgi o'lchanadi: 1, 6, 24, 72 va 168 soatlik narx o'zgarishi, trend (EMA12/EMA48), RSI, 7 kunlik oraliqdagi o'rni, tebranish darajasi va savdo hajmining o'zgarishi. Belgilar 50 ta tanga orasida solishtiriladi: qaysi tanga boshqalarga nisbatan kuchli yoki kuchsiz.</p>
-      <p>Model oxirgi ~90 kunlik soatlik tarixda bu belgilardan qaysilari keyingi 24 soatda boshqalardan yaxshi yoki yomon bo'lishni oldindan aytganini hisoblaydi (ridge regressiya). Bozor o'zgarsa, model ham har soatda o'zini qayta sozlaydi.</p>
+      <p>Model oxirgi ~90 kunlik soatlik tarixda bu belgilardan qaysilari keyingi 1, 3 yoki 7 kunda boshqalardan yaxshi yoki yomon bo'lishni oldindan aytganini hisoblaydi (ridge regressiya). 12 ta variant (3 muddat × 4 yondashuv) sinaladi: tarixning birinchi 60% qismida o'qitiladi, keyingi 20% da eng yaxshisi tanlanadi, oxirgi 20% da (model ko'rmagan kunlar) yakuniy tekshiruv qilinadi. Bozor o'zgarsa, tanlov ham har soatda yangilanadi.</p>
       <p>Ball tanganing 50 ta tanga orasidagi o'rni: 100 eng yaxshi, 0 eng yomon. Eng yuqori 10 ta "Sotib olishga mos", eng past 10 ta "Sotish yoki chetlab o'tish". Fyuchers funding va DeepSeek'ning yangiliklar bahosi ballga qo'shimcha sifatida ta'sir qiladi. AI bahosi tarixiy tekshiruvga kirmaydi, uning foydasi "Signallar tarixi" bo'limida vaqt o'tib ko'rinadi.</p>
-      <p>"O'sish ehtimoli" taxmin qilingan raqam emas: bu model tekshiruv davrida aynan shu ball guruhidagi tangalarda narx 24 soatdan keyin necha foiz holatda o'sganini ko'rsatadi.</p>
+      <p>"O'sish ehtimoli" taxmin qilingan raqam emas: bu model yakuniy tekshiruv davrida aynan shu ball guruhidagi tangalarda narx tanlangan muddatdan keyin necha foiz holatda o'sganini ko'rsatadi.</p>
     </details>
     <details><summary>Qaysi tangalar olinadi</summary>
       <p>Bozor kapitalizatsiyasi bo'yicha eng yirik 50 ta tanga. Stablecoinlar, "wrapped" va "staked" tokenlar, tokenlashtirilgan fondlar va oltin tokenlari chiqarib tashlanadi. Kunlik savdo hajmi 15 mln dollardan kam bo'lgan tangalar ham olinmaydi.</p>
@@ -256,7 +256,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color
       </ul>
     </details>
     <details><summary>Muhim eslatma</summary>
-      <p>Ball va ehtimol o'tmishdagi qonuniyatlarga asoslangan, kafolat bermaydi. "Model tekshiruvda" ko'rsatkichi 50% dan past bo'lsa, model hozir bozorda ustunlik topmagan, signallarga kam ishoning.</p>
+      <p>Ball va ehtimol o'tmishdagi qonuniyatlarga asoslangan, kafolat bermaydi. "Model tekshiruvda" ko'rsatkichi 53% dan past bo'lsa, model hozir bozorda ustunlik topmagan, signallarga kam ishoning.</p>
     </details>
   </div>
 </section>
@@ -272,7 +272,8 @@ const API = {
   ai: coins => '/api/ai?coins=' + encodeURIComponent(coins.join(',')),
   hist: id => `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=90`
 };
-const N_COINS = 50, PICK = 10, REFRESH_MS = 5 * 60 * 1000, H = 3600000, HOR = 24;
+const N_COINS = 50, PICK = 10, REFRESH_MS = 5 * 60 * 1000, H = 3600000;
+const hIn = h => h === 24 ? '1 kunda' : h === 72 ? '3 kunda' : h === 168 ? '7 kunda' : Math.round(h / 24) + ' kunda';
 const HKEY = 'ksp_history_v2', CKEY = 'ksp_cg_v1';
 const SKIP = new Set(['tether','usd-coin','dai','first-digital-usd','ethena-usde','usds','paypal-usd','true-usd','frax','usdd','wrapped-bitcoin','staked-ether','wrapped-steth','weth','wrapped-eeth','coinbase-wrapped-btc','binance-peg-weth','tether-gold','pax-gold','binance-bridged-usdt-bnb-smart-chain','blackrock-usd-institutional-digital-liquidity-fund','susds','ethena-staked-usde','jito-staked-sol','rocket-pool-eth','mantle-staked-ether','lombard-staked-btc','solv-btc','kelp-dao-restaked-eth','usd1-wlfi','leo-token','whitebit','global-dollar','ripple-usd','falcon-usd','usdtb','syrupusdc','spiko-us-t-bills-money-market-fund','spiko-eu-t-bills-money-market-fund','ondo-us-dollar-yield','hashnote-usyc','binance-staked-sol','marinade-staked-sol','renzo-restaked-eth','ether-fi-staked-eth','clbtc','coinbase-wrapped-staked-eth']);
 const BADNAME = /wrapped|staked|bridged|restaked|\busd|usd\b|fund|treasury|t-bill|gold|money market|yield|bond|\beur|heloc|loan|credit|receivable|tokenized|real estate/i;
@@ -573,43 +574,83 @@ function build(list, hs, fund, news) {
   });
   const useVol = !fallback;
 
-  /* training rows: per hour, cross-sectional z of features and of forward relative return */
-  const rows = [], step = fallback ? 1 : 2, tMin = fallback ? Math.min(168, L - 60) : 170, hours = [];
-  const SS = fallback ? S.map(P => { const padN = 170; const c = [...new Array(padN).fill(P.c[0]), ...P.c]; return prep(c, null); }) : S;
-  const off = fallback ? 170 : 0;
-  for (let t = (fallback ? off + 72 : tMin); t <= (fallback ? off + L - 1 : L - 1) - HOR; t += step) {
-    const xs = [], ys = [];
-    for (const P of SS) { const f = featAt(P, t, useVol); const y = lr(P.c, t + HOR, HOR); if (f && isFinite(y)) { xs.push(f); ys.push(y); } }
+  /* Per-hour feature snapshots (cross-sectional z-scores), computed once and reused for every horizon */
+  const step = fallback ? 1 : 2, SS = fallback ? S.map(P => prep([...new Array(170).fill(P.c[0]), ...P.c], null)) : S;
+  const off = fallback ? 170 : 0, tStart = fallback ? off + 72 : 170, tEnd = fallback ? off + L - 1 : L - 1;
+  const snaps = [];
+  for (let t = tStart; t <= tEnd - 24; t += step) {
+    const xs = [], idx = [];
+    SS.forEach((P, j) => { const f = featAt(P, t, useVol); if (f) { xs.push(f); idx.push(j); } });
     if (xs.length < 15) continue;
     const Z = FEAT.map(F => zs(xs.map(x => x[F.k])));
-    const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
-    const yz = zs(ys.map(y => y - mean));
-    const hr = {t, items: []};
-    for (let j = 0; j < xs.length; j++) { const r = {t, x: FEAT.map((_, fi) => Z[fi][j]), y: yz[j], ret: ys[j], rel: ys[j] - mean}; rows.push(r); hr.items.push(r); }
-    hours.push(hr);
+    snaps.push({t, idx, X: xs.map((_, j) => FEAT.map((_, fi) => Z[fi][j]))});
   }
-  let model = {ok: false, w: FEAT.map(() => 0), fallback, histCount, trainDays: 0, testDays: 0};
-  if (hours.length >= 20) {
-    const split = hours[Math.floor(hours.length * 0.7)].t;
-    const train = rows.filter(r => r.t < split - HOR), test = hours.filter(h => h.t >= split);
-    const w1 = ridge(train, 0.15);
-    /* out-of-sample evaluation */
+  const VARIANTS = [
+    {k: 'all', lb: 'Barcha belgilar', mask: FEAT.map(() => 1), lam: 0.15},
+    {k: 'mom', lb: 'Trend davom etadi', mask: FEAT.map(F => ['r24', 'r72', 'r168', 'trend', 'pos', 'vr'].includes(F.k) ? 1 : 0), lam: 0.15},
+    {k: 'rev', lb: 'Qisqa qaytish', mask: FEAT.map(F => ['r1', 'r6', 'r24', 'rsi', 'pos', 'vol'].includes(F.k) ? 1 : 0), lam: 0.15},
+    {k: 'safe', lb: 'Barcha belgilar, ehtiyotkor', mask: FEAT.map(() => 1), lam: 1.0}
+  ];
+  const HORIZONS = fallback ? [24] : [24, 72, 168];
+  const hName = h => h === 24 ? '1 kunlik' : h === 72 ? '3 kunlik' : '7 kunlik';
+  /* rows of one horizon: forward return over h hours, relative to the cross-section average */
+  function hoursFor(h) {
+    const out = [];
+    for (const sn of snaps) {
+      if (sn.t + h > tEnd) continue;
+      const items = [];
+      sn.idx.forEach((j, q) => { const y = lr(SS[j].c, sn.t + h, h); if (isFinite(y)) items.push({x: sn.X[q], ret: y}); });
+      if (items.length < 15) continue;
+      const mean = items.reduce((a, r) => a + r.ret, 0) / items.length, yz = zs(items.map(r => r.ret - mean));
+      items.forEach((r, q) => { r.rel = r.ret - mean; r.y = yz[q]; r.t = sn.t; });
+      out.push({t: sn.t, items});
+    }
+    return out;
+  }
+  const masked = (rows, m) => rows.map(r => ({y: r.y, x: r.x.map((v, i) => v * m[i])}));
+  function evaluate(w, hs, m) {
     let bo = 0, bn = 0, so = 0, sn = 0, bu = 0, au = 0, an = 0, bret = 0, sret = 0;
     const qb = Array.from({length: 5}, () => ({n: 0, up: 0, out: 0, ret: 0}));
-    for (const h of test) {
-      const pr = h.items.map(r => ({r, p: dot(w1, r.x)})).sort((a, b) => b.p - a.p), m = pr.length, k = Math.max(1, Math.round(m * 0.2));
+    for (const h of hs) {
+      const pr = h.items.map(r => ({r, p: r.x.reduce((s2, v, i) => s2 + v * m[i] * w[i], 0)})).sort((a, b) => b.p - a.p), mm = pr.length, k = Math.max(1, Math.round(mm * 0.2));
       pr.forEach((o, i) => {
-        const q = Math.min(4, Math.floor(i / m * 5)), B = qb[q]; B.n++; if (o.r.ret > 0) B.up++; if (o.r.rel > 0) B.out++; B.ret += o.r.ret;
+        const B = qb[Math.min(4, Math.floor(i / mm * 5))]; B.n++; if (o.r.ret > 0) B.up++; if (o.r.rel > 0) B.out++; B.ret += o.r.ret;
         an++; if (o.r.ret > 0) au++;
         if (i < k) { bn++; if (o.r.rel > 0) bo++; if (o.r.ret > 0) bu++; bret += o.r.ret; }
-        if (i >= m - k) { sn++; if (o.r.rel < 0) so++; sret += o.r.ret; }
+        if (i >= mm - k) { sn++; if (o.r.rel < 0) so++; sret += o.r.ret; }
       });
     }
-    const w = ridge(rows, 0.15);
-    model = {ok: true, w, fallback, histCount, buyOut: bo / bn, sellUnder: so / sn, buyUp: bu / bn, allUp: au / an, spread: (bret / bn - sret / sn) * 100,
-      buyRet: bret / bn * 100, sellRet: sret / sn * 100, n: an, qb: qb.map(B => ({n: B.n, up: B.up / B.n, out: B.out / B.n, ret: B.ret / B.n * 100})),
-      trainDays: Math.round((split - hours[0].t) / 24), testDays: Math.round((hours[hours.length - 1].t - split) / 24) + 1};
-    model.edge = model.buyOut >= 0.53 && model.sellUnder >= 0.53 && model.spread > 0;
+    if (!bn || !sn) return null;
+    const r = {buyOut: bo / bn, sellUnder: so / sn, buyUp: bu / bn, allUp: au / an, spread: (bret / bn - sret / sn) * 100, buyRet: bret / bn * 100, sellRet: sret / sn * 100, n: an,
+      qb: qb.map(B => ({n: B.n, up: B.n ? B.up / B.n : 0, out: B.n ? B.out / B.n : 0, ret: B.n ? B.ret / B.n * 100 : 0}))};
+    r.hit = (r.buyOut + r.sellUnder) / 2;
+    return r;
+  }
+  let model = {ok: false, w: FEAT.map(() => 0), mask: FEAT.map(() => 1), fallback, histCount, h: 24, hName: hName(24), combos: []};
+  if (snaps.length >= 30) {
+    const t0 = snaps[0].t, t1 = snaps[snaps.length - 1].t, vS = t0 + (t1 - t0) * 0.6, tS = t0 + (t1 - t0) * 0.8;
+    const combos = [];
+    for (const h of HORIZONS) {
+      const hs = hoursFor(h); if (hs.length < 20) continue;
+      const tr = hs.filter(x => x.t < vS - h), va = hs.filter(x => x.t >= vS && x.t < tS - h), te = hs.filter(x => x.t >= tS);
+      const trainRows = tr.flatMap(x => x.items), fitRows = hs.filter(x => x.t < tS - h).flatMap(x => x.items);
+      if (trainRows.length < 300 || !va.length || !te.length) continue;
+      for (const V of VARIANTS) {
+        const w1 = ridge(masked(trainRows, V.mask), V.lam), val = evaluate(w1, va, V.mask);
+        const w2 = ridge(masked(fitRows, V.mask), V.lam), test = evaluate(w2, te, V.mask);   /* refit on train+validation, judge on unseen test */
+        if (val && test) combos.push({h, V, val, test, hs});
+      }
+    }
+    if (combos.length) {
+      combos.sort((a, b) => (b.val.hit + b.val.spread / 100) - (a.val.hit + a.val.spread / 100));
+      const best = combos[0], T = best.test;
+      const w = ridge(masked(best.hs.flatMap(x => x.items), best.V.mask), best.V.lam);
+      model = Object.assign({ok: true, w, mask: best.V.mask, fallback, histCount, h: best.h, hName: hName(best.h), variant: best.V.lb, val: best.val}, T, {
+        combos: combos.map(c => ({h: c.h, hName: hName(c.h), v: c.V.lb, val: c.val.hit, test: c.test.hit, best: c === best})),
+        trainDays: Math.round((vS - t0) / 24), valDays: Math.round((tS - vS) / 24), testDays: Math.round((t1 - tS) / 24) + 1});
+      model.edge = T.hit >= 0.53 && T.spread > 0;
+      model.buyOut = T.buyOut;
+    }
   }
 
   /* live scoring */
@@ -625,7 +666,7 @@ function build(list, hs, fund, news) {
   const frVals = fr.filter(x => x != null), frZ = frVals.length > 10 ? zs(fr.map(x => x ?? frVals.sort((a, b) => a - b)[frVals.length >> 1])) : fr.map(() => 0);
   const coins = live.map((o, j) => {
     const c = o.it.c, x = FEAT.map((_, fi) => Z[fi][j]);
-    const parts = FEAT.map((F, fi) => ({k: F.k, lb: F.lb, pts: model.w[fi] * x[fi], why: describe(F.k, o.f, o.P, o.i), rule: model.w[fi] >= 0 ? F.pos : F.neg}));
+    const parts = FEAT.map((F, fi) => ({k: F.k, lb: F.lb, pts: model.w[fi] * model.mask[fi] * x[fi], why: describe(F.k, o.f, o.P, o.i), rule: model.w[fi] >= 0 ? F.pos : F.neg})).filter((p, fi) => model.mask[fi]);
     if (fr[j] != null) parts.push({k: 'fund', lb: 'Fyuchers funding', pts: -0.06 * frZ[j], why: `Funding ${fr[j].toFixed(3)}%` + (fr[j] > 0.03 ? ': long\'lar ko\'p' : fr[j] < -0.01 ? ': short\'lar ko\'p' : ': me\'yorida'), rule: fr[j] > 0.01 ? 'long\'lar haddan ko\'p bo\'lsa, tushish xavfi oshadi' : 'short\'lar ko\'p bo\'lsa, keskin ko\'tarilish ehtimoli oshadi'});
     const aiC = state.ai?.ai ? state.ai.coins?.[o.it.sym] : null;
     if (aiC) parts.push({k: 'ai', lb: 'AI yangilik tahlili', pts: 0.3 * aiC.s, why: 'AI: ' + (aiC.r || (aiC.s > 0 ? 'ijobiy yangiliklar' : 'salbiy yangiliklar')), rule: 'DeepSeek so\'nggi yangiliklarni o\'qib baholadi'});
@@ -678,29 +719,32 @@ function coinNews(c, news, now) {
 }
 
 /* ---------- local history of live signals ---------- */
+function priceAt(id, t) {
+  const S = histCache.s[id], hr = Math.round(t / H);
+  if (S && S.c.length) { const k = hr - S.t0; if (k >= 0 && k < S.c.length) return S.c[k]; }
+  const c = state.coins.find(x => x.id === id); if (!c) return null;
+  const idx = c.p.length - 1 - Math.round((state.fetchedAt - t) / H);
+  return idx >= 0 && idx < c.p.length ? c.p[idx] : null;
+}
 function saveHistory() {
-  const h = readJ(HKEY, []), now = state.fetchedAt;
+  const h = readJ(HKEY, []), now = state.fetchedAt, groups = {};
   const lastT = h.length ? Math.max(...h.map(x => x.t)) : 0;
-  const groups = {};
   for (const e of h) {
+    const hz = e.h || 24;
     if (e.r == null) {
-      const c = state.coins.find(x => x.id === e.id), age = now - e.t;
-      if (age > 166 * H) e.r = 'x';
-      else if (c && age >= HOR * H) {
-        const idx = c.p.length - 1 - Math.round((now - (e.t + HOR * H)) / H);
-        if (idx >= 0 && idx < c.p.length) e.p24 = c.p[idx];
-      }
+      if (now - e.t > (hz + 24 * 30) * H) e.r = 'x';
+      else if (now - e.t >= hz * H) { const p = priceAt(e.id, e.t + hz * H); if (p > 0) e.p24 = p; }
     }
     (groups[e.t] ||= []).push(e);
   }
   for (const t in groups) {
     const g = groups[t].filter(e => e.p24 > 0); if (g.length < groups[t].length * 0.8 || g.length < 10) continue;
-    const mean = g.reduce((s, e) => s + Math.log(e.p24 / e.px), 0) / g.length;
+    const mean = g.reduce((s2, e) => s2 + Math.log(e.p24 / e.px), 0) / g.length;
     for (const e of g) if (e.r == null) { const r = Math.log(e.p24 / e.px); e.mk = mean; e.r = e.s === 'buy' ? (r > mean ? 1 : 0) : e.s === 'sell' ? (r < mean ? 1 : 0) : 'w'; e.up = r > 0 ? 1 : 0; }
   }
-  if (now - lastT >= 55 * 60 * 1000) for (const c of state.coins) h.push({t: now, id: c.id, sym: c.sym, px: c.price, sc: c.score, s: c.sig});
-  const cut = now - 30 * 24 * H;
-  writeJ(HKEY, h.filter(x => x.t > cut).slice(-8000));
+  const hz = state.model?.h || 24;
+  if (now - lastT >= 55 * 60 * 1000) for (const c of state.coins) h.push({t: now, id: c.id, sym: c.sym, px: c.price, sc: c.score, s: c.sig, h: hz});
+  writeJ(HKEY, h.filter(x => x.t > now - 40 * 24 * H).slice(-9000));
 }
 
 /* ---------- render ---------- */
@@ -714,11 +758,12 @@ function render() {
   const btc = cs.find(c => c.id === 'bitcoin'), mkt = state.glob?.market_cap_change_percentage_24h_usd;
   const fg = state.fg?.v;
   const avgUp = cs.length ? cs.filter(c => c.c24 > 0).length / cs.length : 0;
-  $('headline').textContent = by.buy[0] ? `Eng kuchli: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}. Eng zaif: ${by.sell.slice(0, 3).map(c => c.sym).join(', ')}` : 'Signallar hisoblanmoqda';
-  $('lead').textContent = (M?.ok ? (M.edge ? `Model tekshiruvda ustunlik ko'rsatdi: "olish" tanlovlari ${P0(M.buyOut * 100)} holatda bozordan yaxshi chiqdi. ` : `Diqqat: model hozir tekshiruvda aniq ustunlik ko'rsatmadi, signallarga ehtiyot bilan qarang. `) : '') +
+  const HZ = M?.h || 24;
+  $('headline').textContent = !by.buy[0] ? 'Signallar hisoblanmoqda' : (M?.ok && !M.edge) ? `Hozir ishonchli signal yo'q` : `${hIn(HZ)} eng kuchli: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}. Eng zaif: ${by.sell.slice(0, 3).map(c => c.sym).join(', ')}`;
+  $('lead').textContent = (M?.ok ? (M.edge ? `Model ${M.combos.length} ta variantni sinab, eng yaxshisini tanladi: ${M.hName} bashorat ("${M.variant}"). Model ko'rmagan oxirgi kunlarda signallari ${P0(M.hit * 100)} holatda to'g'ri chiqdi. ` : `Model ${M.combos.length} ta variantni (1, 3 va 7 kunlik bashorat) sinab ko'rdi, lekin hech biri model ko'rmagan oxirgi kunlarda tasodifdan aniq yaxshi bo'lmadi. Eng yuqori balli tangalar: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}, lekin ularga tayanmang. `) : '') +
     `So'nggi 24 soatda ${cs.length} ta tangadan ${Math.round(avgUp * cs.length)} tasi o'sgan.`;
   const warn = $('warn');
-  if (M?.ok && !M.edge) { warn.style.display = 'block'; warn.textContent = 'Model so\'nggi tekshiruv davrida tasodifiy tanlovdan yaxshi natija bermadi. Bu bozor tartibsiz harakatlanayotganini bildiradi. Bunday paytda signallarni faqat qo\'shimcha ma\'lumot sifatida ishlating.'; }
+  if (M?.ok && !M.edge) { warn.style.display = 'block'; warn.textContent = 'Hozir bozor tartibsiz harakatlanyapti: o\'tgan kunlardagi qonuniyatlar keyingi kunlarda takrorlanmadi. Bunday paytda signallar bo\'yicha savdo qilmang. Sayt har soatda qayta tekshiradi va ishonchli variant topilsa, buni shu yerda yozadi.'; }
   else warn.style.display = 'none';
   $('k-fg').textContent = fg ?? '—';
   $('k-fg2').textContent = fg == null ? '' : (fg < 25 ? 'Kuchli qo\'rquv' : fg < 45 ? 'Qo\'rquv' : fg <= 55 ? 'Neytral' : fg <= 75 ? 'Ochko\'zlik' : 'Kuchli ochko\'zlik') + (state.fgHist.length > 7 ? `, bir hafta oldin ${state.fgHist[7]}` : '');
@@ -726,8 +771,8 @@ function render() {
   $('k-mkt2').textContent = state.glob ? 'Kapitalizatsiya ' + fmtBig(state.glob.total_market_cap?.usd || 0) + ', BTC ulushi ' + (state.glob.market_cap_percentage?.btc ?? 0).toFixed(1) + '%' : '';
   $('k-btc').textContent = btc ? pct(btc.c24) : '—';
   $('k-btc2').textContent = btc ? fmtP(btc.price) + ', ball ' + btc.score : '';
-  $('k-mod').textContent = M?.ok ? P0(M.buyOut * 100) : '—';
-  $('k-mod2').textContent = M?.ok ? `"olish" tanlovlari bozordan yaxshi chiqdi (tasodif: 50%)` : 'yetarli ma\'lumot yo\'q';
+  $('k-mod').textContent = M?.ok ? P0(M.hit * 100) : '—';
+  $('k-mod2').textContent = M?.ok ? `${M.hName} signallar to'g'ri chiqdi (tasodif: 50%)` : 'yetarli ma\'lumot yo\'q';
   $('stamp').textContent = 'Yangilandi: ' + tstr(state.fetchedAt);
   for (const k of ['buy', 'wait', 'sell']) {
     $('n-' + k).textContent = by[k].length;
@@ -735,6 +780,8 @@ function render() {
     $('l-' + k).innerHTML = arr.length ? arr.slice(0, lim).map(card).join('') + (arr.length > lim ? `<button class="more" type="button" data-more="${k}">Yana ${arr.length - lim} ta</button>` : '') : '<p class="empty">Hozircha yo\'q</p>';
   }
   $('all-h').textContent = `Barcha ${cs.length} ta tanga`;
+  $('sub-buy').textContent = `Keyingi ${hIn(HZ).replace('da', '')} ichida boshqalardan yaxshiroq bo'lishi kutilayotganlar`;
+  $('sub-sell').textContent = `Keyingi ${hIn(HZ).replace('da', '')} ichida boshqalardan yomonroq bo'lishi kutilayotganlar`;
   renderTable(); renderCheck(); renderHistory(); renderNews(); renderAI();
   $('foot').textContent = `Manbalar: CoinGecko, alternative.me, yangiliklar saytlari, DeepSeek AI. Oxirgi yangilanish: ${tstr(state.fetchedAt)}. Keyingisi 5 daqiqadan keyin avtomatik.`;
   if (state.sel) openDetail(state.sel, false);
@@ -745,7 +792,7 @@ function card(c) {
   return `<div class="coin" tabindex="0" data-id="${esc(c.id)}"><div class="h"><img src="${esc(c.img)}" alt="" loading="lazy"><span class="nm">${esc(c.name)} <span class="mute">${esc(c.sym)}</span></span><span class="sc" style="color:${SIG[c.sig].c}">${c.score}</span></div>
   <div class="px">${fmtP(c.price)} · <span class="${cls(c.c24)}">${pct(c.c24)}</span> 24s · <span class="${cls(c.c7)}">${pct(c.c7)}</span> 7k</div>
   <div class="bar"><i style="width:${Math.max(c.score, 3)}%;background:${SIG[c.sig].c}"></i></div>
-  ${c.pUp != null ? `<div class="pb">24 soatda o'sish ehtimoli <b>${P0(c.pUp)}</b> · bozordan yaxshi bo'lish <b>${P0(c.pOut)}</b></div>` : ''}
+  ${c.pUp != null ? `<div class="pb">${hIn(state.model?.h || 24)} o'sish ehtimoli <b>${P0(c.pUp)}</b> · bozordan yaxshi bo'lish <b>${P0(c.pOut)}</b></div>` : ''}
   <ul>${top.map(x => `<li class="${x.pts > 0 ? 'p' : 'm'}">${esc(x.why)}</li>`).join('')}</ul></div>`;
 }
 
@@ -760,19 +807,23 @@ function renderTable() {
 function renderCheck() {
   const M = state.model;
   if (!M?.ok) { $('bt').innerHTML = '<p class="empty">Tekshiruv uchun ma\'lumot yetarli emas.</p>'; $('cb').innerHTML = ''; $('rl').innerHTML = ''; return; }
-  $('bt-lead').textContent = `Model ${M.trainDays} kunlik tarixda o'qitildi, keyin u hech ko'rmagan oxirgi ${M.testDays} kunda soatma-soat tekshirildi (${M.n.toLocaleString('en-US')} ta holat). Har soatda eng yuqori 20% "olish", eng past 20% "sotish" deb olindi.`;
+  const hn = M.hName;
+  $('bt-lead').textContent = `Model 3 xil muddat (1, 3, 7 kun) va 4 xil yondashuvni sinadi. Har biri ${M.trainDays} kunlik tarixda o'qitildi, keyingi ${M.valDays} kunda eng yaxshisi tanlandi, so'ng u hech ko'rmagan oxirgi ${M.testDays} kunda yakuniy tekshiruvdan o'tdi. Quyidagi raqamlar o'sha yakuniy tekshiruvniki (${M.n.toLocaleString('en-US')} ta holat).`;
   $('bt').innerHTML = `
+  <div class="stat"><span>Tanlangan variant</span><b style="font-size:24px">${esc(hn)} bashorat</b><span>${esc(M.variant)}</span></div>
   <div class="stat"><span>"Olish" tanlovlari bozordan yaxshi chiqdi</span><b class="${M.buyOut >= 0.5 ? 'up' : 'dn'}">${P0(M.buyOut * 100)}</b><span>tasodifiy tanlovda 50%</span></div>
   <div class="stat"><span>"Sotish" tanlovlari bozordan yomon chiqdi</span><b class="${M.sellUnder >= 0.5 ? 'up' : 'dn'}">${P0(M.sellUnder * 100)}</b><span>tasodifiy tanlovda 50%</span></div>
-  <div class="stat"><span>"Olish" tanlovlarida narx o'sdi</span><b>${P0(M.buyUp * 100)}</b><span>barcha tangalarda: ${P0(M.allUp * 100)}</span></div>
-  <div class="stat"><span>24 soatlik o'rtacha farq</span><b class="${cls(M.spread)}">${pct(M.spread, 2)}</b><span>"olish" ${pct(M.buyRet, 2)}, "sotish" ${pct(M.sellRet, 2)}</span></div>`;
-  $('bt-note').textContent = M.edge ? 'Model tekshiruvda tasodifdan yaxshiroq natija berdi. Lekin bu har bir signal to\'g\'ri chiqadi degani emas: foizlar ko\'p signallar bo\'yicha o\'rtacha natija.'
-    : 'Model tekshiruvda tasodifiy tanlovdan aniq yaxshi natija bermadi. Bu raqamlar 50% atrofida bo\'lsa, bozor hozir oldindan aytib bo\'lmaydigan holatda.' + (M.fallback ? ' Model faqat 7 kunlik ma\'lumotda o\'qitilgan.' : '');
+  <div class="stat"><span>${esc(hn)} o'rtacha farq</span><b class="${cls(M.spread)}">${pct(M.spread, 2)}</b><span>"olish" ${pct(M.buyRet, 2)}, "sotish" ${pct(M.sellRet, 2)}</span></div>`;
+  const cmb = [...M.combos].sort((a, b) => a.h - b.h || b.val - a.val);
+  $('bt-note').innerHTML = (M.edge ? 'Tanlangan variant yakuniy tekshiruvda tasodifdan yaxshiroq natija berdi. Foizlar ko\'p signallar bo\'yicha o\'rtacha natija, har bir signal to\'g\'ri chiqadi degani emas.'
+    : 'Hech bir variant yakuniy tekshiruvda tasodifdan aniq yaxshi bo\'lmadi, shuning uchun sayt "ishonchli signal yo\'q" deb ko\'rsatmoqda.') +
+    `<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Muddat</th><th>Yondashuv</th><th class="num">Tanlov davrida</th><th class="num">Yakuniy tekshiruvda</th></tr></thead><tbody>${cmb.map(c =>
+      `<tr${c.best ? ' style="font-weight:700"' : ''}><td>${esc(c.hName)}</td><td>${esc(c.v)}${c.best ? ' ✓' : ''}</td><td class="num">${P0(c.val * 100)}</td><td class="num ${c.test >= 0.53 ? 'up' : c.test < 0.5 ? 'dn' : ''}">${P0(c.test * 100)}</td></tr>`).join('')}</tbody></table></div>`;
   const names = ['Eng yuqori 20% (ball 80–100)', '60–80', '40–60', '20–40', 'Eng past 20% (ball 0–20)'];
   $('cb').innerHTML = M.qb.map((B, i) => `<div class="cb"><span>${names[i]}</span><div class="bar"><i style="width:${(B.up * 100).toFixed(0)}%;background:${i === 0 ? 'var(--up)' : i === 4 ? 'var(--dn)' : 'var(--wait)'}"></i></div><b class="num">${P0(B.up * 100)}</b></div>`).join('') +
-    `<p class="note">O'rtacha 24 soatlik natija: ${M.qb.map((B, i) => (i === 0 ? 'eng yuqori guruh ' : i === 4 ? 'eng past guruh ' : '') + pct(B.ret, 2)).filter((_, i) => i === 0 || i === 4).join(', ')}.</p>`;
+    `<p class="note">O'rtacha ${esc(M.hName)} natija: ${M.qb.map((B, i) => (i === 0 ? 'eng yuqori guruh ' : i === 4 ? 'eng past guruh ' : '') + pct(B.ret, 2)).filter((_, i) => i === 0 || i === 4).join(', ')}.</p>`;
   const mx = Math.max(...M.w.map(Math.abs), 1e-9);
-  $('rl').innerHTML = FEAT.map((F, i) => ({F, w: M.w[i]})).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).map(({F, w}) =>
+  $('rl').innerHTML = FEAT.map((F, i) => ({F, w: M.w[i] * M.mask[i]})).filter(x => x.w !== 0).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).map(({F, w}) =>
     `<div class="rl"><div>${esc(F.lb)}<span>${esc(F.lb2)}: ${esc(w >= 0 ? F.pos : F.neg)}</span></div><div class="bar"><i style="width:${(Math.abs(w) / mx * 100).toFixed(0)}%;background:${w >= 0 ? 'var(--sky)' : 'var(--acc)'}"></i></div></div>`).join('');
 }
 
@@ -806,7 +857,7 @@ function openDetail(id, scroll = true) {
   state.sel = id; $('detail').hidden = false;
   $('d-img').src = c.img; $('d-name').textContent = `${c.name} (${c.sym})`;
   $('d-sig').textContent = SIG[c.sig].t; $('d-sig').style.background = SIG[c.sig].c;
-  $('d-score').textContent = `Ball: ${c.score}/100` + (c.pUp != null ? ` · 24 soatda o'sish ehtimoli ${P0(c.pUp)}` : '');
+  $('d-score').textContent = `Ball: ${c.score}/100` + (c.pUp != null ? ` · ${hIn(state.model?.h || 24)} o'sish ehtimoli ${P0(c.pUp)}` : '');
   $('d-stats').innerHTML = [['Narx', fmtP(c.price)], ['24 soat', pct(c.c24)], ['7 kun', pct(c.c7)], ['Eng yuqoridan', pct(c.ath, 0)],
     ['RSI (soatlik)', c.rsi.toFixed(0)], ['Kunlik tebranish', '±' + (c.vol * Math.sqrt(24) * 100).toFixed(1) + '%'], ['Hajm, 24 soat', fmtBig(c.volume)], ['Funding', c.fund == null ? '—' : c.fund.toFixed(3) + '%']]
     .map(([a, b]) => `<div>${a}<b>${esc(b)}</b></div>`).join('');
