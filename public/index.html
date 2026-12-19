@@ -256,7 +256,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color
       </ul>
     </details>
     <details><summary>Muhim eslatma</summary>
-      <p>Ball va ehtimol o'tmishdagi qonuniyatlarga asoslangan, kafolat bermaydi. Signallar faqat model 55% dan yuqori natijani 3 soat ketma-ket ko'rsatsa chiqadi. "Model tekshiruvda" ko'rsatkichi 55% dan past bo'lsa, model hozir bozorda ustunlik topmagan, signallarga kam ishoning.</p>
+      <p>Ball va ehtimol o'tmishdagi qonuniyatlarga asoslangan, kafolat bermaydi. Signallar faqat model 55% dan yuqori natijani 3 soat ketma-ket ko'rsatsa chiqadi (model buni o'tgan soatlar uchun ham o'zi qayta hisoblab tekshiradi). "Model tekshiruvda" ko'rsatkichi 55% dan past bo'lsa, model hozir bozorda ustunlik topmagan, signallarga kam ishoning.</p>
     </details>
   </div>
 </section>
@@ -600,10 +600,10 @@ function build(list, hs, fund, news) {
   const HORIZONS = fallback ? [24] : [24, 72, 168];
   const hName = h => h === 24 ? '1 kunlik' : h === 72 ? '3 kunlik' : '7 kunlik';
   /* rows of one horizon: forward return over h hours, relative to the cross-section average */
-  function hoursFor(h) {
+  function hoursFor(h, endT) {
     const out = [];
     for (const sn of snaps) {
-      if (sn.t + h > tEnd) continue;
+      if (sn.t + h > endT) continue;
       const items = [];
       sn.idx.forEach((j, q) => { const y = lr(SS[j].c, sn.t + h, h); if (isFinite(y)) items.push({x: sn.X[q], ret: y}); });
       if (items.length < 15) continue;
@@ -632,13 +632,15 @@ function build(list, hs, fund, news) {
     r.hit = (r.buyOut + r.sellUnder) / 2;
     return r;
   }
-  let model = {ok: false, w: FEAT.map(() => 0), mask: FEAT.map(() => 1), fallback, histCount, h: 24, hName: hName(24), combos: []};
-  if (cached) model = modelCache.model;
-  else if (snaps.length >= 30) {
-    const t0 = snaps[0].t, t1 = snaps[snaps.length - 1].t, vS = t0 + (t1 - t0) * 0.6, tS = t0 + (t1 - t0) * 0.8;
+  /* train all variants as if "now" were endT; used for the current hour and, to confirm a signal, for the 2 previous hours */
+  function trainAt(endT) {
+    let m = {ok: false, w: FEAT.map(() => 0), mask: FEAT.map(() => 1), fallback, histCount, h: 24, hName: hName(24), combos: []};
+    const sn = snaps.filter(x => x.t + 24 <= endT);
+    if (sn.length < 30) return m;
+    const t0 = sn[0].t, t1 = sn[sn.length - 1].t, vS = t0 + (t1 - t0) * 0.6, tS = t0 + (t1 - t0) * 0.8;
     const combos = [];
     for (const h of HORIZONS) {
-      const hs = hoursFor(h); if (hs.length < 20) continue;
+      const hs = hoursFor(h, endT); if (hs.length < 20) continue;
       const tr = hs.filter(x => x.t < vS - h), va = hs.filter(x => x.t >= vS && x.t < tS - h), te = hs.filter(x => x.t >= tS);
       const trainRows = tr.flatMap(x => x.items), fitRows = hs.filter(x => x.t < tS - h).flatMap(x => x.items);
       if (trainRows.length < 300 || !va.length || !te.length) continue;
@@ -648,26 +650,24 @@ function build(list, hs, fund, news) {
         if (val && test) combos.push({h, V, val, test, hs});
       }
     }
-    if (combos.length) {
-      combos.sort((a, b) => (b.val.hit + b.val.spread / 100) - (a.val.hit + a.val.spread / 100));
-      const best = combos[0], T = best.test;
-      const w = ridge(masked(best.hs.flatMap(x => x.items), best.V.mask), best.V.lam);
-      model = Object.assign({ok: true, w, mask: best.V.mask, fallback, histCount, h: best.h, hName: hName(best.h), variant: best.V.lb, val: best.val}, T, {
-        combos: combos.map(c => ({h: c.h, hName: hName(c.h), v: c.V.lb, val: c.val.hit, test: c.test.hit, best: c === best})),
-        trainDays: Math.round((vS - t0) / 24), valDays: Math.round((tS - vS) / 24), testDays: Math.round((t1 - tS) / 24) + 1});
-      model.edgeRaw = T.hit >= EDGE_MIN && T.spread > 0;
-      model.buyOut = T.buyOut;
-    }
+    if (!combos.length) return m;
+    combos.sort((a, b) => (b.val.hit + b.val.spread / 100) - (a.val.hit + a.val.spread / 100));
+    const best = combos[0], T = best.test;
+    const w = ridge(masked(best.hs.flatMap(x => x.items), best.V.mask), best.V.lam);
+    m = Object.assign({ok: true, w, mask: best.V.mask, fallback, histCount, h: best.h, hName: hName(best.h), variant: best.V.lb, val: best.val}, T, {
+      combos: combos.map(c => ({h: c.h, hName: hName(c.h), v: c.V.lb, val: c.val.hit, test: c.test.hit, best: c === best})),
+      trainDays: Math.round((vS - t0) / 24), valDays: Math.round((tS - vS) / 24), testDays: Math.round((t1 - tS) / 24) + 1});
+    m.edgeRaw = T.hit >= EDGE_MIN && T.spread > 0;
+    return m;
   }
-  if (!cached) {
-    /* a signal is shown only after the model has passed the test in STREAK_NEED consecutive hourly retrainings */
-    const log = readJ(EKEY, []).filter(e => e.hr > nowHour() - 72), hr = nowHour();
-    if (!log.length || log[log.length - 1].hr !== hr) log.push({hr, ok: !!model.edgeRaw, h: model.h, hit: model.hit ?? null});
-    else log[log.length - 1] = {hr, ok: !!model.edgeRaw, h: model.h, hit: model.hit ?? null};
-    let streak = 0;
-    for (let i = log.length - 1; i >= 0; i--) { const e = log[i], next = log[i + 1]; if (!e.ok || e.h !== model.h || (next && next.hr - e.hr > 2)) break; streak++; }
-    writeJ(EKEY, log);
-    model.streak = model.edgeRaw ? streak : 0;
+  let model;
+  if (cached) model = modelCache.model;
+  else {
+    model = trainAt(tEnd);
+    /* confirmation: the same horizon must also pass when the model is rebuilt as of 1 and 2 hours ago */
+    let streak = model.edgeRaw ? 1 : 0;
+    for (let k = 1; streak === k && k < STREAK_NEED; k++) { const p = trainAt(tEnd - k); if (p.edgeRaw && p.h === model.h) streak++; }
+    model.streak = streak;
     model.edge = !!model.edgeRaw && streak >= STREAK_NEED;
     modelCache = {key: mKey, model};
   }
