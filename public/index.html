@@ -450,9 +450,9 @@ async function load() {
       showErr(errs); return;
     }
     const glob = gl.status === 'fulfilled' ? gl.value?.data : null;
-    if (!glob) errs.push('Umumiy bozor ma\'lumoti olinmadi.');
+    if (!glob && !state.glob) errs.push('Umumiy bozor ma\'lumoti olinmadi.');
     let fund = {};
-    if (dv.status === 'fulfilled' && Array.isArray(dv.value)) fund = aggFunding(dv.value); else errs.push('Fyuchers (funding) ma\'lumoti olinmadi.');
+    if (dv.status === 'fulfilled' && Array.isArray(dv.value)) { fund = aggFunding(dv.value); state.fund = fund; } else if (state.fund) fund = state.fund; else if (!worker) errs.push('Fyuchers (funding) ma\'lumoti olinmadi.');
     let fgv = null, fgHist = [];
     if (fg.status === 'fulfilled' && fg.value?.data?.length) { fgHist = fg.value.data.map(x => +x.value); fgv = {v: +fg.value.data[0].value}; } else errs.push('Qo\'rquv va ochko\'zlik indeksi olinmadi.');
     const news = state.ai?.news || [];
@@ -461,7 +461,7 @@ async function load() {
     for (const id in histCache.s) if (histCache.s[id].failed && histCache.s[id].fetched < Date.now() - 6 * H) delete histCache.s[id];
     mergeSpark(histCache, list); saveCache();
     state.fetchedAt = Date.now();
-    state.glob = glob; state.fg = fgv; state.fgHist = fgHist; state.news = news;
+    state.glob = glob || state.glob; state.fg = fgv || state.fg; state.fgHist = fgHist; state.news = news;
     state.last = {list, fund, news};
     rebuild(false);
     showErr(errs);
