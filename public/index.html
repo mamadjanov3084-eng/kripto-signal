@@ -265,8 +265,8 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color
   <div class="wrap">
     <h2>Qanday ishlaydi</h2>
     <details><summary>Ball qanday hisoblanadi</summary>
-      <p>Har bir tanga uchun har soatda 10 ta belgi o'lchanadi: 1, 6, 24, 72 va 168 soatlik narx o'zgarishi, trend (EMA12/EMA48), RSI, 7 kunlik oraliqdagi o'rni, tebranish darajasi va savdo hajmining o'zgarishi. Belgilar 50 ta tanga orasida solishtiriladi: qaysi tanga boshqalarga nisbatan kuchli yoki kuchsiz.</p>
-      <p>Model oxirgi ~90 kunlik soatlik tarixda bu belgilardan qaysilari keyingi 1, 3 yoki 7 kunda boshqalardan yaxshi yoki yomon bo'lishni oldindan aytganini hisoblaydi (ridge regressiya). 12 ta variant (3 muddat × 4 yondashuv) sinaladi: tarixning birinchi 60% qismida o'qitiladi, keyingi 20% da eng yaxshisi tanlanadi, oxirgi 20% da (model ko'rmagan kunlar) yakuniy tekshiruv qilinadi. Bozor o'zgarsa, tanlov ham har soatda yangilanadi.</p>
+      <p>Har bir tanga uchun har soatda 15 ta belgi o'lchanadi: 1, 6, 24, 72 va 168 soatlik narx o'zgarishi, trend (EMA12/EMA48), RSI, 7 kunlik oraliqdagi o'rni, tebranish darajasi, savdo hajmining o'zgarishi, hamda tangalar orasidagi bog'liqlik: Bitcoin'ga sezgirlik (beta), Bitcoin'dan 6 va 24 soat orqada qolish, eng o'xshash 5 ta tanganing harakati va Ethereum kuchining ta'siri. Belgilar 50 ta tanga orasida solishtiriladi: qaysi tanga boshqalarga nisbatan kuchli yoki kuchsiz.</p>
+      <p>Model oxirgi ~90 kunlik soatlik tarixda bu belgilardan qaysilari keyingi 1, 3 yoki 7 kunda boshqalardan yaxshi yoki yomon bo'lishni oldindan aytganini hisoblaydi (ridge regressiya). 15 ta variant (3 muddat × 5 yondashuv, jumladan tangalar bog'liqligiga asoslangan yondashuv) sinaladi: tarixning birinchi 60% qismida o'qitiladi, keyingi 20% da eng yaxshisi tanlanadi, oxirgi 20% da (model ko'rmagan kunlar) yakuniy tekshiruv qilinadi. Bozor o'zgarsa, tanlov ham har soatda yangilanadi.</p>
       <p>Ball tanganing 50 ta tanga orasidagi o'rni: 100 eng yaxshi, 0 eng yomon. Eng yuqori 10 ta "Sotib olishga mos", eng past 10 ta "Sotish yoki chetlab o'tish". Fyuchers funding va DeepSeek'ning yangiliklar bahosi ballga qo'shimcha sifatida ta'sir qiladi. AI bahosi tarixiy tekshiruvga kirmaydi, uning foydasi "Signallar tarixi" bo'limida vaqt o'tib ko'rinadi.</p>
       <p>"O'sish ehtimoli" taxmin qilingan raqam emas: bu model yakuniy tekshiruv davrida aynan shu ball guruhidagi tangalarda narx tanlangan muddatdan keyin necha foiz holatda o'sganini ko'rsatadi.</p>
     </details>
@@ -316,8 +316,14 @@ const FEAT = [
   {k: 'rsi', lb: 'RSI',                  lb2: 'RSI', pos: 'RSI yuqori (kuchli) tangalar yutmoqda', neg: 'RSI past (ko\'p sotilgan) tangalar qaytib o\'smoqda'},
   {k: 'pos', lb: '7 kunlik oraliqdagi o\'rni', lb2: 'Haftalik eng yuqori/past nuqtaga yaqinlik', pos: 'eng yuqori nuqtaga yaqinlar yuqorilashda davom etmoqda', neg: 'eng past nuqtaga yaqinlar qaytib o\'smoqda'},
   {k: 'vol', lb: 'Tebranish darajasi',  lb2: 'Tebranish', pos: 'keskin tebranadigan tangalar yutmoqda', neg: 'barqarorroq tangalar yutmoqda'},
-  {k: 'vr',  lb: 'Savdo hajmi o\'zgarishi', lb2: 'Savdo hajmi o\'sishi', pos: 'hajmi oshgan tangalar yutmoqda', neg: 'hajmi keskin oshganlar keyin bo\'shashmoqda'}
+  {k: 'vr',  lb: 'Savdo hajmi o\'zgarishi', lb2: 'Savdo hajmi o\'sishi', pos: 'hajmi oshgan tangalar yutmoqda', neg: 'hajmi keskin oshganlar keyin bo\'shashmoqda'},
+  {k: 'beta', lb: 'Bitcoin\'ga sezgirlik (beta)', lb2: 'Bitcoin\'ga sezgirlik', pos: 'Bitcoin\'ga kuchli bog\'liq (beta yuqori) tangalar yutmoqda', neg: 'Bitcoin\'ga kam bog\'liq tangalar yutmoqda'},
+  {k: 'lag6', lb: 'Bitcoin\'dan orqada qolish (6 soat)', lb2: 'Bitcoin\'dan orqada qolish', pos: 'Bitcoin\'dan orqada qolganlar uni quvib yetmoqda', neg: 'Bitcoin\'dan orqada qolganlar yanada orqada qolmoqda'},
+  {k: 'lag24', lb: 'Bitcoin\'dan orqada qolish (24 soat)', lb2: 'Bitcoin\'dan kunlik orqada qolish', pos: 'kun davomida orqada qolganlar quvib yetmoqda', neg: 'kun davomida orqada qolganlar yanada orqada qolmoqda'},
+  {k: 'peer24', lb: 'O\'xshash tangalar harakati', lb2: 'Guruh (o\'xshash tangalar) harakati', pos: 'guruhi o\'sayotgan tangalar ergashib o\'smoqda', neg: 'guruhi o\'sganlar keyin qaytmoqda'},
+  {k: 'ethx', lb: 'Ethereum kuchi ta\'siri', lb2: 'ETH kuchi va ETH\'ga bog\'liqlik', pos: 'ETH kuchli paytda ETH\'ga bog\'liq tangalar yutmoqda', neg: 'ETH kuchli paytda ETH\'ga bog\'liq tangalar ortda qolmoqda'}
 ];
+const REL = new Set(['beta', 'lag6', 'lag24', 'peer24', 'ethx']);
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -357,8 +363,33 @@ function featAt(P, i, useVol) {
   x.vol = m > 5 ? Math.sqrt(Math.max(s2 / m - (s / m) ** 2, 0)) : NaN;
   if (useVol && P.v) { const a = P.v[i]; let b = 0, m = 0; for (let j = i - 167; j <= i; j++) if (P.v[j] > 0) { b += P.v[j]; m++; } x.vr = a > 0 && m > 24 ? Math.log(a / (b / m)) : 0; }
   else x.vr = 0;
+  relFeat(P, i, x);
   for (const f of FEAT) if (!isFinite(x[f.k])) return null;
   return x;
+}
+/* Links between coins: sensitivity to BTC, lagging behind BTC, the move of the most similar coins, ETH strength.
+   P.btc / P.eth / P.peers point to other coins' series on the same hourly timeline; missing links give 0. */
+function relFeat(P, i, x) {
+  x.beta = 1; x.lag6 = 0; x.lag24 = 0; x.peer24 = 0; x.ethx = 0;
+  const B = P.btc; if (!B || P.noRel) return;
+  if (B !== P) {
+    let sc = 0, sb = 0, sbb = 0, scb = 0, m = 0;
+    for (let j = i - 167; j <= i; j++) { const rc = lr(P.c, j, 1), rb = lr(B.c, j, 1); if (isFinite(rc) && isFinite(rb)) { sc += rc; sb += rb; sbb += rb * rb; scb += rc * rb; m++; } }
+    const vb = m > 48 ? sbb / m - (sb / m) ** 2 : 0;
+    x.beta = vb > 1e-12 ? (scb / m - (sc / m) * (sb / m)) / vb : 1;
+    const b6 = lr(B.c, i, 6), b24 = lr(B.c, i, 24), c6 = lr(P.c, i, 6), c24 = lr(P.c, i, 24);
+    if (isFinite(b6) && isFinite(c6)) x.lag6 = x.beta * b6 - c6;
+    if (isFinite(b24) && isFinite(c24)) x.lag24 = x.beta * b24 - c24;
+  }
+  if (P.peers?.length) { let a = 0, m = 0; for (const Q of P.peers) { const r = lr(Q.c, i, 24); if (isFinite(r)) { a += r; m++; } } if (m) x.peer24 = a / m; }
+  if (P.eth && P.corrE != null) { const e = lr(P.eth.c, i, 24), b = lr(B.c, i, 24); if (isFinite(e) && isFinite(b)) x.ethx = (e - b) * (P.corrE - P.corrB); }
+}
+function corrRet(a, b, i0, i1) {
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, m = 0;
+  for (let j = i0; j <= i1; j++) { const ra = lr(a, j, 1), rb = lr(b, j, 1); if (isFinite(ra) && isFinite(rb)) { sa += ra; sb += rb; saa += ra * ra; sbb += rb * rb; sab += ra * rb; m++; } }
+  if (m < 100) return null;
+  const va = saa / m - (sa / m) ** 2, vb = sbb / m - (sb / m) ** 2;
+  return va > 0 && vb > 0 ? (sab / m - (sa / m) * (sb / m)) / Math.sqrt(va * vb) : null;
 }
 /* robust cross-sectional z-score of a list of numbers */
 function zs(arr) {
@@ -609,6 +640,20 @@ function build(list, hs, fund, news) {
   /* Per-hour feature snapshots (cross-sectional z-scores), computed once and reused for every horizon */
   const step = fallback ? 1 : 2, SS = fallback ? S.map(P => prep([...new Array(170).fill(P.c[0]), ...P.c], null)) : S;
   const off = fallback ? 170 : 0, tStart = fallback ? off + 72 : 170, tEnd = fallback ? off + L - 1 : L - 1;
+  /* links between coins: BTC/ETH references and the 5 most correlated coins (correlation measured on the older 60% of the history) */
+  {
+    const bi = items.findIndex(x => x.c.id === 'bitcoin'), ei = items.findIndex(x => x.c.id === 'ethereum');
+    const okI = j => fallback || !!items[j].h, i0 = tStart - 160, i1 = Math.max(i0 + 120, Math.floor(tStart + (tEnd - tStart) * 0.6));
+    SS.forEach((P, j) => {
+      if (bi < 0 || !okI(j) || !okI(bi)) { P.noRel = true; return; }
+      P.btc = SS[bi]; P.eth = ei >= 0 && okI(ei) ? SS[ei] : null;
+      P.corrB = corrRet(P.c, P.btc.c, i0, i1) ?? 0; P.corrE = P.eth ? corrRet(P.c, P.eth.c, i0, i1) ?? 0 : null;
+      const cand = [];
+      SS.forEach((Q, q) => { if (q === j || q === bi || !okI(q)) return; const r = corrRet(P.c, Q.c, i0, i1); if (r != null) cand.push({q, r}); });
+      cand.sort((a, b) => b.r - a.r);
+      P.peerIdx = cand.slice(0, 5).map(x => x.q); P.peers = P.peerIdx.map(q => SS[q]); P.peerNames = P.peerIdx.map(q => items[q].sym);
+    });
+  }
   /* the model is retrained once per hour (history is hourly); in between only the live scores change */
   const mKey = [nowHour(), fallback, histCount, items.map(x => x.c.id).join(',')].join('|'), cached = modelCache.key === mKey;
   const snaps = [];
@@ -621,9 +666,10 @@ function build(list, hs, fund, news) {
   }
   const VARIANTS = [
     {k: 'all', lb: 'Barcha belgilar', mask: FEAT.map(() => 1), lam: 0.15},
-    {k: 'mom', lb: 'Trend davom etadi', mask: FEAT.map(F => ['r24', 'r72', 'r168', 'trend', 'pos', 'vr'].includes(F.k) ? 1 : 0), lam: 0.15},
-    {k: 'rev', lb: 'Qisqa qaytish', mask: FEAT.map(F => ['r1', 'r6', 'r24', 'rsi', 'pos', 'vol'].includes(F.k) ? 1 : 0), lam: 0.15},
-    {k: 'safe', lb: 'Barcha belgilar, ehtiyotkor', mask: FEAT.map(() => 1), lam: 1.0}
+    {k: 'mom', lb: 'Trend davom etadi', mask: FEAT.map(F => ['r24', 'r72', 'r168', 'trend', 'pos', 'vr', 'peer24', 'ethx'].includes(F.k) ? 1 : 0), lam: 0.15},
+    {k: 'rev', lb: 'Qisqa qaytish', mask: FEAT.map(F => ['r1', 'r6', 'r24', 'rsi', 'pos', 'vol', 'lag6', 'lag24'].includes(F.k) ? 1 : 0), lam: 0.15},
+    {k: 'safe', lb: 'Barcha belgilar, ehtiyotkor', mask: FEAT.map(() => 1), lam: 1.0},
+    {k: 'rel', lb: 'Tangalar bog\'liqligi', mask: FEAT.map(F => REL.has(F.k) || ['r24', 'r72'].includes(F.k) ? 1 : 0), lam: 0.15}
   ];
   const HORIZONS = fallback ? [24] : [24, 72, 168];
   const hName = h => h === 24 ? '1 kunlik' : h === 72 ? '3 kunlik' : '7 kunlik';
@@ -704,7 +750,7 @@ function build(list, hs, fund, news) {
   const live = [];
   items.forEach((it, j) => {
     let P = SS[j], i = fallback ? off + L - 1 : L - 1;
-    if (!fallback && !it.h) { const c = [...new Array(170).fill(it.sp[0]), ...it.sp]; P = prep(c, null); i = c.length - 1; }
+    if (!fallback && !it.h) { const c = [...new Array(170).fill(it.sp[0]), ...it.sp]; P = prep(c, null); P.noRel = true; i = c.length - 1; }
     const f = featAt(P, i, useVol);
     if (f) live.push({it, f, P, i});
   });
@@ -747,6 +793,11 @@ function describe(k, f, P, i) {
     case 'pos': return f.pos > 0.85 ? '7 kunlik eng yuqori nuqtaga yaqin' : f.pos < 0.15 ? '7 kunlik eng past nuqtaga yaqin' : `7 kunlik oraliqning ${Math.round(f.pos * 100)}% balandligida`;
     case 'vol': return `Kunlik tebranish ±${(f.vol * Math.sqrt(24) * 100).toFixed(1)}%`;
     case 'vr': return f.vr ? `Savdo hajmi odatdagidan ${Math.exp(f.vr).toFixed(1)}×` : 'Savdo hajmi ma\'lumoti yo\'q';
+    case 'beta': return P?.noRel ? 'Bog\'liqlik ma\'lumoti yo\'q' : `Bitcoin 1% o'zgarsa, bu tanga odatda ~${f.beta.toFixed(1)}% o'zgaradi`;
+    case 'lag6': return Math.abs(f.lag6) < 0.003 ? '6 soatda Bitcoin bilan bir xil yurgan' : `6 soatda Bitcoin'ga nisbatan ${pct(Math.abs(f.lag6) * 100)} ${f.lag6 > 0 ? 'orqada qolgan' : 'oldinda'}`.replace('+', '');
+    case 'lag24': return Math.abs(f.lag24) < 0.005 ? 'Kun davomida Bitcoin bilan bir xil yurgan' : `24 soatda Bitcoin'ga nisbatan ${pct(Math.abs(f.lag24) * 100)} ${f.lag24 > 0 ? 'orqada qolgan' : 'oldinda'}`.replace('+', '');
+    case 'peer24': return P?.peerNames?.length ? `O'xshash tangalar (${P.peerNames.slice(0, 3).join(', ')}) 24 soatda o'rtacha ${pc(f.peer24)}` : 'O\'xshash tangalar ma\'lumoti yo\'q';
+    case 'ethx': return P?.eth ? `ETH'ga bog'liqlik ${P.corrE?.toFixed(2)}, BTC'ga ${P.corrB?.toFixed(2)}; ETH 24 soatda BTC'dan ${pct((lr(P.eth.c, i, 24) - lr(P.btc.c, i, 24)) * 100)}` : 'ETH ma\'lumoti yo\'q';
   }
   return '';
 }
@@ -1051,7 +1102,7 @@ function renderCheck() {
   const M = state.model;
   if (!M?.ok) { $('bt').innerHTML = '<p class="empty">Tekshiruv uchun ma\'lumot yetarli emas.</p>'; $('cb').innerHTML = ''; $('rl').innerHTML = ''; return; }
   const hn = M.hName;
-  $('bt-lead').textContent = `Model 3 xil muddat (1, 3, 7 kun) va 4 xil yondashuvni sinadi. Har biri ${M.trainDays} kunlik tarixda o'qitildi, keyingi ${M.valDays} kunda eng yaxshisi tanlandi, so'ng u hech ko'rmagan oxirgi ${M.testDays} kunda yakuniy tekshiruvdan o'tdi. Quyidagi raqamlar o'sha yakuniy tekshiruvniki (${M.n.toLocaleString('en-US')} ta holat).`;
+  $('bt-lead').textContent = `Model 3 xil muddat (1, 3, 7 kun) va 5 xil yondashuvni sinadi. Har biri ${M.trainDays} kunlik tarixda o'qitildi, keyingi ${M.valDays} kunda eng yaxshisi tanlandi, so'ng u hech ko'rmagan oxirgi ${M.testDays} kunda yakuniy tekshiruvdan o'tdi. Quyidagi raqamlar o'sha yakuniy tekshiruvniki (${M.n.toLocaleString('en-US')} ta holat).`;
   $('bt').innerHTML = `
   <div class="stat"><span>Tanlangan variant</span><b style="font-size:24px">${esc(hn)} bashorat</b><span>${esc(M.variant)}</span></div>
   <div class="stat"><span>"Olish" tanlovlari bozordan yaxshi chiqdi</span><b class="${M.buyOut >= 0.5 ? 'up' : 'dn'}">${P0(M.buyOut * 100)}</b><span>tasodifiy tanlovda 50%</span></div>
