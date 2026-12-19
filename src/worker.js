@@ -167,7 +167,7 @@ let macroMem = null;
 async function macroRoute(ctx) {
   const slot = Math.floor(Date.now() / (6 * 3600e3));
   if (macroMem?.slot === slot) return json(macroMem.body, 200, {'x-cache': 'mem'});
-  const cacheReq = new Request(`https://kripto-signal.cache/macro-v2/${slot}`);
+  const cacheReq = new Request(`https://kripto-signal.cache/macro-v3/${slot}`);
   try { const c = await caches.default.match(cacheReq); if (c) { const body = await c.json(); macroMem = {slot, body}; return json(body, 200, {'x-cache': 'edge'}); } } catch {}
   const [btc, spx, dxy, fng] = await Promise.allSettled([btcDaily(2400), fred('SP500'), fred('DTWEXBGS'), fngAll()]);
   const body = {ok: true, at: new Date().toISOString(),
@@ -193,10 +193,11 @@ async function getJ(u, tries = 3) {
 }
 /* BTC daily closes: Coinbase (paged), else Kraken (720 days), else Bitstamp (paged) */
 async function btcDaily(days) {
-  const errs = [];
-  for (const src of [coinbaseDaily, krakenDaily, bitstampDaily]) {
-    try { const r = await src(days); if (r.length >= 300) return r; errs.push(src.name + ': kam'); } catch (e) { errs.push(src.name + ': ' + (e?.message || e)); }
+  const errs = []; let best = [];
+  for (const src of [coinbaseDaily, bitstampDaily, krakenDaily]) {   /* keep the longest history; stop once a source gives 4+ years */
+    try { const r = await src(days); if (r.length > best.length) best = r; if (r.length >= 1500) return r; errs.push(src.name + ': ' + r.length + ' kun'); } catch (e) { errs.push(src.name + ': ' + (e?.message || e)); }
   }
+  if (best.length >= 300) return best;
   throw new Error(errs.join(' | '));
 }
 async function coinbaseDaily(days) {
