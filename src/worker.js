@@ -167,7 +167,7 @@ let macroMem = null;
 async function macroRoute(ctx) {
   const slot = Math.floor(Date.now() / (6 * 3600e3));
   if (macroMem?.slot === slot) return json(macroMem.body, 200, {'x-cache': 'mem'});
-  const cacheReq = new Request(`https://kripto-signal.cache/macro-v1/${slot}`);
+  const cacheReq = new Request(`https://kripto-signal.cache/macro-v2/${slot}`);
   try { const c = await caches.default.match(cacheReq); if (c) { const body = await c.json(); macroMem = {slot, body}; return json(body, 200, {'x-cache': 'edge'}); } } catch {}
   const [btc, spx, dxy, fng] = await Promise.allSettled([btcDaily(2400), fred('SP500'), fred('DTWEXBGS'), fngAll()]);
   const body = {ok: true, at: new Date().toISOString(),
@@ -181,28 +181,72 @@ async function macroRoute(ctx) {
   return json(body);
 }
 const DAY = 86400;
-async function getJ(u) { const r = await fetch(u, {headers: {'user-agent': 'Mozilla/5.0 (compatible; KriptoSignal/1.0)', accept: 'application/json'}}); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + u.split('?')[0]); return r.json(); }
+const UA = {'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', accept: 'application/json, text/csv, */*'};
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function getJ(u, tries = 3) {
+  for (let k = 0; ; k++) {
+    const r = await fetch(u, {headers: UA});
+    if (r.ok) return r.json();
+    if ((r.status === 429 || r.status >= 500) && k < tries - 1) { await wait(1500 * (k + 1)); continue; }
+    throw new Error('HTTP ' + r.status + ' ' + u.split('?')[0]);
+  }
+}
+/* BTC daily closes: Coinbase (paged), else Kraken (720 days), else Bitstamp (paged) */
 async function btcDaily(days) {
+  const errs = [];
+  for (const src of [coinbaseDaily, krakenDaily, bitstampDaily]) {
+    try { const r = await src(days); if (r.length >= 300) return r; errs.push(src.name + ': kam'); } catch (e) { errs.push(src.name + ': ' + (e?.message || e)); }
+  }
+  throw new Error(errs.join(' | '));
+}
+async function coinbaseDaily(days) {
   const now = Math.floor(Date.now() / 1000 / DAY) * DAY, out = new Map();
   for (let end = now; end > now - days * DAY; end -= 300 * DAY) {
     const start = end - 299 * DAY;
     const rows = await getJ(`https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start=${new Date(start * 1000).toISOString()}&end=${new Date(end * 1000).toISOString()}`);
     if (!Array.isArray(rows) || !rows.length) break;
     for (const r of rows) out.set(Math.floor(r[0] / DAY), [Math.floor(r[0] / DAY), +r[4], Math.round(+r[5])]);
+    await wait(350);
   }
-  if (out.size < 100) throw new Error('Coinbase: kam ma\'lumot');
   return [...out.values()].sort((a, b) => a[0] - b[0]);
 }
-async function fred(id) {
-  const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, {headers: {'user-agent': 'Mozilla/5.0 (compatible; KriptoSignal/1.0)'}});
-  if (!r.ok) throw new Error('FRED ' + id + ' HTTP ' + r.status);
-  const out = [];
-  for (const line of (await r.text()).split('\n').slice(1)) {
-    const [d, v] = line.trim().split(','); const x = +v;
-    if (d && isFinite(x) && x > 0) out.push([Math.floor(Date.parse(d + 'T00:00:00Z') / 1000 / DAY), x]);
+async function krakenDaily() {
+  const j = await getJ('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=1440');
+  const k = Object.keys(j?.result || {}).find(x => x !== 'last'), rows = j?.result?.[k] || [];
+  return rows.map(r => [Math.floor(+r[0] / DAY), +r[4], Math.round(+r[6])]).filter(r => r[1] > 0);
+}
+async function bitstampDaily(days) {
+  const now = Math.floor(Date.now() / 1000), out = new Map();
+  for (let start = now - days * DAY; start < now; start += 1000 * DAY) {
+    const j = await getJ(`https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=86400&limit=1000&start=${start}`);
+    for (const r of j?.data?.ohlc || []) out.set(Math.floor(+r.timestamp / DAY), [Math.floor(+r.timestamp / DAY), +r.close, Math.round(+r.volume)]);
+    await wait(300);
   }
-  if (out.length < 100) throw new Error('FRED ' + id + ': kam ma\'lumot');
-  return out.slice(-3000);
+  return [...out.values()].filter(r => r[1] > 0).sort((a, b) => a[0] - b[0]);
+}
+/* S&P 500 / dollar index: FRED, else Yahoo Finance chart API */
+async function fred(id) {
+  const yahoo = {SP500: '%5EGSPC', DTWEXBGS: 'DX-Y.NYB'}[id];
+  const errs = [];
+  try {
+    const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, {headers: UA});
+    if (!r.ok) throw new Error('FRED HTTP ' + r.status);
+    const out = [];
+    for (const line of (await r.text()).split('\n').slice(1)) {
+      const [d, v] = line.trim().split(','); const x = +v;
+      if (d && isFinite(x) && x > 0) out.push([Math.floor(Date.parse(d + 'T00:00:00Z') / 1000 / DAY), x]);
+    }
+    if (out.length >= 300) return out.slice(-3000);
+    errs.push('FRED: kam');
+  } catch (e) { errs.push(String(e?.message || e)); }
+  try {
+    const j = await getJ(`https://query1.finance.yahoo.com/v8/finance/chart/${yahoo}?range=10y&interval=1d`, 2);
+    const res = j?.chart?.result?.[0], ts = res?.timestamp || [], cl = res?.indicators?.quote?.[0]?.close || [];
+    const out = ts.map((t, i) => [Math.floor(t / DAY), +cl[i]]).filter(r => r[1] > 0);
+    if (out.length >= 300) return out;
+    errs.push('Yahoo: kam');
+  } catch (e) { errs.push('Yahoo ' + String(e?.message || e)); }
+  throw new Error(id + ': ' + errs.join(' | '));
 }
 async function fngAll() {
   const j = await getJ('https://api.alternative.me/fng/?limit=0&format=json');

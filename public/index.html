@@ -810,7 +810,11 @@ async function loadMacro() {
   macroBusy = true; $('market').hidden = false;
   try {
     const j = await getJSON('/api/macro', 90000);
-    if (!j?.ok || !Array.isArray(j.btc) || j.btc.length < 500) throw new Error(j?.errors?.join('; ') || 'ma\'lumot kam');
+    if (!j?.ok) throw new Error('javob yo\'q');
+    if (!Array.isArray(j.btc) || j.btc.length < 1500) {   /* server source was short or blocked: try Coinbase directly from the browser */
+      try { const b = await coinbaseFromBrowser(2400); if (b.length > (j.btc?.length || 0)) j.btc = b; } catch {}
+    }
+    if (!Array.isArray(j.btc) || j.btc.length < 500) throw new Error(j?.errors?.join('; ') || 'ma\'lumot kam');
     state.macro = j; state.macroAt = Date.now();
     await sleep(30);
     state.mm = computeMacro(j);
@@ -819,6 +823,17 @@ async function loadMacro() {
     $('m-tag').textContent = 'Ma\'lumot olinmadi'; $('m-lead').textContent = 'Bozor yo\'nalishi uchun ko\'p yillik ma\'lumot hozir olinmadi (' + (e?.message || 'xato') + '). Sahifa keyinroq qayta urinadi.';
     state.macroAt = Date.now() - 5.5 * H;
   } finally { macroBusy = false; }
+}
+async function coinbaseFromBrowser(days) {
+  const DAYS = 86400, now = Math.floor(Date.now() / 1000 / DAYS) * DAYS, out = new Map();
+  for (let end = now; end > now - days * DAYS; end -= 300 * DAYS) {
+    const start = end - 299 * DAYS;
+    const rows = await getJSON(`https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start=${new Date(start * 1000).toISOString()}&end=${new Date(end * 1000).toISOString()}`, 20000);
+    if (!Array.isArray(rows) || !rows.length) break;
+    for (const r of rows) out.set(Math.floor(r[0] / DAYS), [Math.floor(r[0] / DAYS), +r[4], Math.round(+r[5])]);
+    await sleep(400);
+  }
+  return [...out.values()].sort((a, b) => a[0] - b[0]);
 }
 function seriesMap(rows) { const m = new Map(); for (const [d, v] of rows || []) m.set(d, v); return m; }
 function computeMacro(j) {
@@ -874,12 +889,12 @@ function computeMacro(j) {
   const prob = (m, x) => 1 / (1 + Math.exp(-dot(m.w, [1, ...x.map((v, k) => (v - m.mu[k]) / m.sd[k])])));
   const CONF = [];
   for (const H of [7, 14, 30]) for (const lam of [0.5, 5]) CONF.push({H, lam});
-  const first = rows[0].i, oosStart = first + 730, STEP = 60;
+  const first = rows[0].i, oosStart = first + Math.min(730, Math.floor((lastI - first) * 0.5)), STEP = 60;
   const oos = CONF.map(() => new Map());
   for (let b = oosStart; b < lastI; b += STEP) {
     CONF.forEach((cf, ci) => {
       const tr = rows.filter(r => r.i + cf.H <= b - 1);
-      if (tr.length < 400) return;
+      if (tr.length < 200) return;
       const m = fitLR(tr, cf.H, cf.lam);
       for (const r of rows) if (r.i >= b && r.i < b + STEP && r.i + cf.H <= lastI) oos[ci].set(r.i, prob(m, r.x));
     });
