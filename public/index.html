@@ -256,7 +256,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color
       </ul>
     </details>
     <details><summary>Muhim eslatma</summary>
-      <p>Ball va ehtimol o'tmishdagi qonuniyatlarga asoslangan, kafolat bermaydi. "Model tekshiruvda" ko'rsatkichi 53% dan past bo'lsa, model hozir bozorda ustunlik topmagan, signallarga kam ishoning.</p>
+      <p>Ball va ehtimol o'tmishdagi qonuniyatlarga asoslangan, kafolat bermaydi. Signallar faqat model 55% dan yuqori natijani 3 soat ketma-ket ko'rsatsa chiqadi. "Model tekshiruvda" ko'rsatkichi 55% dan past bo'lsa, model hozir bozorda ustunlik topmagan, signallarga kam ishoning.</p>
     </details>
   </div>
 </section>
@@ -274,7 +274,7 @@ const API = {
 };
 const N_COINS = 50, PICK = 10, REFRESH_MS = self.KSP_FAST ? 3000 : 60 * 1000, FULL_MS = self.KSP_FAST ? 9000 : 5 * 60 * 1000, H = 3600000;
 const hIn = h => h === 24 ? '1 kunda' : h === 72 ? '3 kunda' : h === 168 ? '7 kunda' : Math.round(h / 24) + ' kunda';
-const HKEY = 'ksp_history_v2', CKEY = 'ksp_cg_v1';
+const HKEY = 'ksp_history_v2', CKEY = 'ksp_cg_v1', EKEY = 'ksp_edge_v1', EDGE_MIN = 0.55, STREAK_NEED = 3;
 const SKIP = new Set(['tether','usd-coin','dai','first-digital-usd','ethena-usde','usds','paypal-usd','true-usd','frax','usdd','wrapped-bitcoin','staked-ether','wrapped-steth','weth','wrapped-eeth','coinbase-wrapped-btc','binance-peg-weth','tether-gold','pax-gold','binance-bridged-usdt-bnb-smart-chain','blackrock-usd-institutional-digital-liquidity-fund','susds','ethena-staked-usde','jito-staked-sol','rocket-pool-eth','mantle-staked-ether','lombard-staked-btc','solv-btc','kelp-dao-restaked-eth','usd1-wlfi','leo-token','whitebit','global-dollar','ripple-usd','falcon-usd','usdtb','syrupusdc','spiko-us-t-bills-money-market-fund','spiko-eu-t-bills-money-market-fund','ondo-us-dollar-yield','hashnote-usyc','binance-staked-sol','marinade-staked-sol','renzo-restaked-eth','ether-fi-staked-eth','clbtc','coinbase-wrapped-staked-eth']);
 const BADNAME = /wrapped|staked|bridged|restaked|\busd|usd\b|fund|treasury|t-bill|gold|money market|yield|bond|\beur|heloc|loan|credit|receivable|tokenized|real estate/i;
 
@@ -655,11 +655,22 @@ function build(list, hs, fund, news) {
       model = Object.assign({ok: true, w, mask: best.V.mask, fallback, histCount, h: best.h, hName: hName(best.h), variant: best.V.lb, val: best.val}, T, {
         combos: combos.map(c => ({h: c.h, hName: hName(c.h), v: c.V.lb, val: c.val.hit, test: c.test.hit, best: c === best})),
         trainDays: Math.round((vS - t0) / 24), valDays: Math.round((tS - vS) / 24), testDays: Math.round((t1 - tS) / 24) + 1});
-      model.edge = T.hit >= 0.53 && T.spread > 0;
+      model.edgeRaw = T.hit >= EDGE_MIN && T.spread > 0;
       model.buyOut = T.buyOut;
     }
   }
-  if (!cached) modelCache = {key: mKey, model};
+  if (!cached) {
+    /* a signal is shown only after the model has passed the test in STREAK_NEED consecutive hourly retrainings */
+    const log = readJ(EKEY, []).filter(e => e.hr > nowHour() - 72), hr = nowHour();
+    if (!log.length || log[log.length - 1].hr !== hr) log.push({hr, ok: !!model.edgeRaw, h: model.h, hit: model.hit ?? null});
+    else log[log.length - 1] = {hr, ok: !!model.edgeRaw, h: model.h, hit: model.hit ?? null};
+    let streak = 0;
+    for (let i = log.length - 1; i >= 0; i--) { const e = log[i], next = log[i + 1]; if (!e.ok || e.h !== model.h || (next && next.hr - e.hr > 2)) break; streak++; }
+    writeJ(EKEY, log);
+    model.streak = model.edgeRaw ? streak : 0;
+    model.edge = !!model.edgeRaw && streak >= STREAK_NEED;
+    modelCache = {key: mKey, model};
+  }
 
   /* live scoring */
   const live = [];
@@ -768,10 +779,10 @@ function render() {
   const avgUp = cs.length ? cs.filter(c => c.c24 > 0).length / cs.length : 0;
   const HZ = M?.h || 24;
   $('headline').textContent = !by.buy[0] ? 'Signallar hisoblanmoqda' : (M?.ok && !M.edge) ? `Hozir ishonchli signal yo'q` : `${hIn(HZ)} eng kuchli: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}. Eng zaif: ${by.sell.slice(0, 3).map(c => c.sym).join(', ')}`;
-  $('lead').textContent = (M?.ok ? (M.edge ? `Model ${M.combos.length} ta variantni sinab, eng yaxshisini tanladi: ${M.hName} bashorat ("${M.variant}"). Model ko'rmagan oxirgi kunlarda signallari ${P0(M.hit * 100)} holatda to'g'ri chiqdi. ` : `Model ${M.combos.length} ta variantni (1, 3 va 7 kunlik bashorat) sinab ko'rdi, lekin hech biri model ko'rmagan oxirgi kunlarda tasodifdan aniq yaxshi bo'lmadi. Eng yuqori balli tangalar: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}, lekin ularga tayanmang. `) : '') +
+  $('lead').textContent = (M?.ok ? (M.edge ? `Model ${M.combos.length} ta variantni sinab, eng yaxshisini tanladi: ${M.hName} bashorat ("${M.variant}"). Model ko'rmagan oxirgi kunlarda signallari ${P0(M.hit * 100)} holatda to'g'ri chiqdi. ` : (M.edgeRaw ? `Eng yaxshi variant (${M.hName} bashorat) oxirgi tekshiruvda ${P0(M.hit * 100)} natija berdi, lekin signal ishonchli bo'lishi uchun bu natija ${STREAK_NEED} soat ketma-ket takrorlanishi kerak: hozir ${M.streak}/${STREAK_NEED}. Eng yuqori balli tangalar: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}, lekin hozircha ularga tayanmang. ` : `Model ${M.combos.length} ta variantni (1, 3 va 7 kunlik bashorat) sinab ko'rdi, lekin hech biri model ko'rmagan oxirgi kunlarda ${P0(EDGE_MIN * 100)} chegarasiga yetmadi (eng yaxshisi ${P0((M.hit ?? 0.5) * 100)}). Eng yuqori balli tangalar: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}, lekin ularga tayanmang. `)) : '') +
     `So'nggi 24 soatda ${cs.length} ta tangadan ${Math.round(avgUp * cs.length)} tasi o'sgan.`;
   const warn = $('warn');
-  if (M?.ok && !M.edge) { warn.style.display = 'block'; warn.textContent = 'Hozir bozor tartibsiz harakatlanyapti: o\'tgan kunlardagi qonuniyatlar keyingi kunlarda takrorlanmadi. Bunday paytda signallar bo\'yicha savdo qilmang. Sayt har soatda qayta tekshiradi va ishonchli variant topilsa, buni shu yerda yozadi.'; }
+  if (M?.ok && !M.edge) { warn.style.display = 'block'; warn.textContent = M.edgeRaw ? `Model ishonchli signalga yaqinlashyapti (${M.streak}/${STREAK_NEED} soat). Natija yana ${STREAK_NEED - M.streak} soat ${P0(EDGE_MIN * 100)} dan yuqori tursa, signallar ko'rsatiladi. Ungacha savdo qilmang.` : 'Hozir bozor tartibsiz harakatlanyapti: o\'tgan kunlardagi qonuniyatlar keyingi kunlarda takrorlanmadi. Bunday paytda signallar bo\'yicha savdo qilmang. Sayt har soatda qayta tekshiradi va ishonchli variant topilsa, buni shu yerda yozadi.'; }
   else warn.style.display = 'none';
   $('k-fg').textContent = fg ?? '—';
   $('k-fg2').textContent = fg == null ? '' : (fg < 25 ? 'Kuchli qo\'rquv' : fg < 45 ? 'Qo\'rquv' : fg <= 55 ? 'Neytral' : fg <= 75 ? 'Ochko\'zlik' : 'Kuchli ochko\'zlik') + (state.fgHist.length > 7 ? `, bir hafta oldin ${state.fgHist[7]}` : '');
@@ -780,7 +791,7 @@ function render() {
   $('k-btc').textContent = btc ? pct(btc.c24) : '—';
   $('k-btc2').textContent = btc ? fmtP(btc.price) + ', ball ' + btc.score : '';
   $('k-mod').textContent = M?.ok ? P0(M.hit * 100) : '—';
-  $('k-mod2').textContent = M?.ok ? `${M.hName} signallar to'g'ri chiqdi (tasodif: 50%)` : 'yetarli ma\'lumot yo\'q';
+  $('k-mod2').textContent = M?.ok ? `${M.hName} signallar to'g'ri chiqdi. Signal uchun: ${P0(EDGE_MIN * 100)}+, ${STREAK_NEED} soat ketma-ket (${M.streak || 0}/${STREAK_NEED})` : 'yetarli ma\'lumot yo\'q';
   $('stamp').textContent = 'Yangilandi: ' + tstr(state.fetchedAt) + ':' + pad(new Date(state.fetchedAt).getSeconds());
   for (const k of ['buy', 'wait', 'sell']) {
     $('n-' + k).textContent = by[k].length;
@@ -823,10 +834,10 @@ function renderCheck() {
   <div class="stat"><span>"Sotish" tanlovlari bozordan yomon chiqdi</span><b class="${M.sellUnder >= 0.5 ? 'up' : 'dn'}">${P0(M.sellUnder * 100)}</b><span>tasodifiy tanlovda 50%</span></div>
   <div class="stat"><span>${esc(hn)} o'rtacha farq</span><b class="${cls(M.spread)}">${pct(M.spread, 2)}</b><span>"olish" ${pct(M.buyRet, 2)}, "sotish" ${pct(M.sellRet, 2)}</span></div>`;
   const cmb = [...M.combos].sort((a, b) => a.h - b.h || b.val - a.val);
-  $('bt-note').innerHTML = (M.edge ? 'Tanlangan variant yakuniy tekshiruvda tasodifdan yaxshiroq natija berdi. Foizlar ko\'p signallar bo\'yicha o\'rtacha natija, har bir signal to\'g\'ri chiqadi degani emas.'
-    : 'Hech bir variant yakuniy tekshiruvda tasodifdan aniq yaxshi bo\'lmadi, shuning uchun sayt "ishonchli signal yo\'q" deb ko\'rsatmoqda.') +
+  $('bt-note').innerHTML = `Qoida: signal faqat yakuniy tekshiruvda ${P0(EDGE_MIN * 100)} va undan yuqori natija ${STREAK_NEED} soat ketma-ket takrorlansa ko'rsatiladi. ` + (M.edge ? 'Hozir bu shart bajarildi. Foizlar ko\'p signallar bo\'yicha o\'rtacha natija, har bir signal to\'g\'ri chiqadi degani emas.'
+    : M.edgeRaw ? `Hozir natija chegaradan yuqori, lekin hali ${M.streak}/${STREAK_NEED} soat.` : 'Hozir hech bir variant chegaraga yetmadi, shuning uchun sayt "ishonchli signal yo\'q" deb ko\'rsatmoqda.') +
     `<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Muddat</th><th>Yondashuv</th><th class="num">Tanlov davrida</th><th class="num">Yakuniy tekshiruvda</th></tr></thead><tbody>${cmb.map(c =>
-      `<tr${c.best ? ' style="font-weight:700"' : ''}><td>${esc(c.hName)}</td><td>${esc(c.v)}${c.best ? ' ✓' : ''}</td><td class="num">${P0(c.val * 100)}</td><td class="num ${c.test >= 0.53 ? 'up' : c.test < 0.5 ? 'dn' : ''}">${P0(c.test * 100)}</td></tr>`).join('')}</tbody></table></div>`;
+      `<tr${c.best ? ' style="font-weight:700"' : ''}><td>${esc(c.hName)}</td><td>${esc(c.v)}${c.best ? ' ✓' : ''}</td><td class="num">${P0(c.val * 100)}</td><td class="num ${c.test >= EDGE_MIN ? 'up' : c.test < 0.5 ? 'dn' : ''}">${P0(c.test * 100)}</td></tr>`).join('')}</tbody></table></div>`;
   const names = ['Eng yuqori 20% (ball 80–100)', '60–80', '40–60', '20–40', 'Eng past 20% (ball 0–20)'];
   $('cb').innerHTML = M.qb.map((B, i) => `<div class="cb"><span>${names[i]}</span><div class="bar"><i style="width:${(B.up * 100).toFixed(0)}%;background:${i === 0 ? 'var(--up)' : i === 4 ? 'var(--dn)' : 'var(--wait)'}"></i></div><b class="num">${P0(B.up * 100)}</b></div>`).join('') +
     `<p class="note">O'rtacha ${esc(M.hName)} natija: ${M.qb.map((B, i) => (i === 0 ? 'eng yuqori guruh ' : i === 4 ? 'eng past guruh ' : '') + pct(B.ret, 2)).filter((_, i) => i === 0 || i === 4).join(', ')}.</p>`;
