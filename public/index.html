@@ -707,13 +707,13 @@ function build(list, hs, fund, news) {
     return r;
   }
   /* train all variants as if "now" were endT; used for the current hour and, to confirm a signal, for the 2 previous hours */
-  function trainAt(endT) {
+  function trainAt(endT, onlyH) {
     let m = {ok: false, w: FEAT.map(() => 0), mask: FEAT.map(() => 1), fallback, histCount, h: 24, hName: hName(24), combos: []};
     const sn = snaps.filter(x => x.t + 24 <= endT);
     if (sn.length < 30) return m;
     const t0 = sn[0].t, t1 = sn[sn.length - 1].t, vS = t0 + (t1 - t0) * 0.6, tS = t0 + (t1 - t0) * 0.8;
     const combos = [];
-    for (const h of HORIZONS) {
+    for (const h of onlyH ? [onlyH] : HORIZONS) {
       const hs = hoursFor(h, endT); if (hs.length < 20) continue;
       const tr = hs.filter(x => x.t < vS - h), va = hs.filter(x => x.t >= vS && x.t < tS - h), te = hs.filter(x => x.t >= tS);
       const trainRows = tr.flatMap(x => x.items), fitRows = hs.filter(x => x.t < tS - h).flatMap(x => x.items);
@@ -740,7 +740,7 @@ function build(list, hs, fund, news) {
     model = trainAt(tEnd);
     /* confirmation: the same horizon must also pass when the model is rebuilt as of 1 and 2 hours ago */
     let streak = model.edgeRaw ? 1 : 0;
-    for (let k = 1; streak === k && k < STREAK_NEED; k++) { const p = trainAt(tEnd - k); if (p.edgeRaw && p.h === model.h) streak++; }
+    for (let k = 1; streak === k && k < STREAK_NEED; k++) { const p = trainAt(tEnd - k, model.h); if (p.edgeRaw && p.h === model.h) streak++; }
     model.streak = streak;
     model.edge = !!model.edgeRaw && streak >= STREAK_NEED;
     modelCache = {key: mKey, model};
