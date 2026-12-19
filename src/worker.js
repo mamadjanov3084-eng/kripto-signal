@@ -155,5 +155,6 @@ function clean(o, coins, news, model) {
   }
   const hs = o.headlines || {};
   news.forEach((n, i) => { const s = Math.sign(num(hs[i] ?? hs[String(i)])); if (s) n.s = s; });
-  return {coins: cs, market: Math.round(num(o.market) * 100) / 100, summary_uz: str(o.summary_uz, 600), model};
+  const sum = o.summary_uz ?? o.summary ?? o.xulosa ?? o.summaryUz ?? o.market_summary ?? '';
+  return {coins: cs, market: Math.round(num(typeof o.market === 'object' ? o.market?.s ?? o.market?.score : o.market) * 100) / 100, summary_uz: str(typeof sum === 'string' ? sum : sum?.text, 600), model};
 }
