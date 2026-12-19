@@ -117,7 +117,7 @@ Tasks:
 
 Answer with JSON only, exactly this shape:
 {"coins":{"SYM":{"s":0.4,"r_uz":"Uzbek reason, max 12 words"}},"market":0.1,"summary_uz":"...","headlines":{"0":1,"1":0}}`;
-  const models = [env.DEEPSEEK_MODEL || 'deepseek-v4-flash', 'deepseek-chat'];
+  const models = [env.DEEPSEEK_MODEL || 'deepseek-v4-flash', 'deepseek-chat', 'deepseek-v4-pro'];
   let lastErr;
   for (const model of [...new Set(models)]) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
@@ -125,12 +125,19 @@ Answer with JSON only, exactly this shape:
       const r = await fetch('https://api.deepseek.com/chat/completions', {
         method: 'POST', signal: c.signal,
         headers: {'content-type': 'application/json', authorization: 'Bearer ' + env.DEEPSEEK_API_KEY},
-        body: JSON.stringify({model, temperature: 0.2, max_tokens: 2000, response_format: {type: 'json_object'}, messages: [{role: 'system', content: sys}, {role: 'user', content: user}]}),
+        body: JSON.stringify({model, temperature: 0.2, max_tokens: 6000, response_format: {type: 'json_object'}, messages: [{role: 'system', content: sys}, {role: 'user', content: user}]}),
       });
       if (!r.ok) { lastErr = new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 150)}`); if (r.status === 400 || r.status === 404) continue; throw lastErr; }
-      const j = await r.json();
-      const out = JSON.parse(j.choices?.[0]?.message?.content || '{}');
-      return clean(out, coins, news, model);
+      const j = await r.json(), ch = j.choices?.[0] || {};
+      const raw = String(ch.message?.content || '').replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+      let out = null;
+      try { out = JSON.parse(raw); } catch { const m = raw.match(/\{[\s\S]*\}/); if (m) try { out = JSON.parse(m[0]); } catch {} }
+      const res = out ? clean(out, coins, news, model) : null;
+      if (!res || (!res.summary_uz && !Object.keys(res.coins).length)) {
+        lastErr = new Error(`${model}: bo'sh javob (finish=${ch.finish_reason || '?'}, ${raw.slice(0, 120) || 'matn yo\'q'})`);
+        continue;
+      }
+      return res;
     } catch (e) { lastErr = e; if (e?.name === 'AbortError') throw new Error('DeepSeek javob bermadi (45 s)'); }
     finally { clearTimeout(t); }
   }

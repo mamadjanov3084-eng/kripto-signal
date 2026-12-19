@@ -502,7 +502,7 @@ function renderAI() {
     const m = a.market, ml = m > 0.15 ? 'ijobiy' : m < -0.15 ? 'salbiy' : 'neytral';
     $('ai-m').textContent = `Yangiliklarning bozorga ta'siri: ${ml} (${m > 0 ? '+' : ''}${m}). DeepSeek, ${tstr(Date.parse(a.at))}, ${a.news?.length || 0} ta sarlavha asosida.`;
   } else {
-    $('ai-t').textContent = 'AI tahlili o\'chiq: ' + (a.reason || 'noma\'lum sabab') + '. Yangiliklar ro\'yxati pastda ko\'rsatilgan.';
+    $('ai-t').textContent = (a.ai ? 'AI javobi bo\'sh keldi' : 'AI tahlili ishlamadi: ' + (a.reason || 'noma\'lum sabab')) + '. Yangiliklar ro\'yxati pastda ko\'rsatilgan, signallar AI\'siz hisoblanmoqda.';
     $('ai-m').textContent = '';
   }
 }
