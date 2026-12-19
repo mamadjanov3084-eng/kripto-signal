@@ -1,0 +1,152 @@
+// Kripto signal paneli — Cloudflare Worker.
+// Serves the page from ./public and one API route:
+//   GET /api/ai?coins=BTC,ETH,...  → latest crypto headlines (RSS) + DeepSeek's per-coin news assessment.
+// The DeepSeek key lives only in the Worker secret DEEPSEEK_API_KEY, never in the page.
+
+const FEEDS = [
+  ['CoinDesk', 'https://www.coindesk.com/arc/outboundfeeds/rss/'],
+  ['Cointelegraph', 'https://cointelegraph.com/rss'],
+  ['Decrypt', 'https://decrypt.co/feed'],
+  ['The Block', 'https://www.theblock.co/rss.xml'],
+  ['Bitcoin Magazine', 'https://bitcoinmagazine.com/.rss/full/'],
+];
+const MAX_NEWS = 40;
+const MAX_AI_CALLS_PER_HOUR = 40; // per running instance; protects the DeepSeek balance
+const mem = new Map();            // in-memory cache: key -> {at, body}
+let calls = {hour: 0, n: 0};
+
+const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), {
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store', ...extra},
+});
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (url.pathname === '/api/ai') return aiRoute(env, ctx, url);
+    if (url.pathname === '/api/health') return json({ok: true, ai: !!env.DEEPSEEK_API_KEY, at: new Date().toISOString()});
+    return env.ASSETS.fetch(req);
+  },
+};
+
+async function aiRoute(env, ctx, url) {
+  const coins = [...new Set(String(url.searchParams.get('coins') || '').toUpperCase().split(',').map(s => s.trim()).filter(s => /^[A-Z0-9]{1,12}$/.test(s)))].slice(0, 60).sort();
+  const hour = Math.floor(Date.now() / 3600000);
+  const key = `${hour}|${coins.join(',')}`;
+
+  const hit = mem.get(key);
+  if (hit) return json(hit, 200, {'x-cache': 'mem'});
+  const cacheReq = new Request(`https://kripto-signal.cache/ai/${hour}/${await sha(coins.join(','))}`);
+  try { const c = await caches.default.match(cacheReq); if (c) { const body = await c.json(); mem.set(key, body); return json(body, 200, {'x-cache': 'edge'}); } } catch {}
+
+  const news = await loadNews();
+  let body = {ok: true, ai: false, at: new Date().toISOString(), news, coins: {}, market: 0, summary_uz: ''};
+
+  if (!env.DEEPSEEK_API_KEY) body.reason = 'DEEPSEEK_API_KEY sozlanmagan';
+  else if (!news.length) body.reason = 'Yangiliklar olinmadi';
+  else {
+    if (calls.hour !== hour) calls = {hour, n: 0};
+    if (calls.n >= MAX_AI_CALLS_PER_HOUR) body.reason = 'Soatlik AI so\'rovlar chegarasi';
+    else {
+      calls.n++;
+      try { Object.assign(body, await askDeepSeek(env, coins, news), {ai: true}); }
+      catch (e) { body.reason = 'DeepSeek xatosi: ' + String(e?.message || e).slice(0, 200); }
+    }
+  }
+
+  if (body.ai) {
+    mem.set(key, body);
+    for (const k of mem.keys()) if (!k.startsWith(hour + '|')) mem.delete(k);
+    try { ctx.waitUntil(caches.default.put(cacheReq, new Response(JSON.stringify(body), {headers: {'content-type': 'application/json', 'cache-control': 'max-age=3600'}}))); } catch {}
+  }
+  return json(body);
+}
+
+async function sha(s) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* ---------- news from RSS ---------- */
+async function loadNews() {
+  const res = await Promise.allSettled(FEEDS.map(([name, u]) => fetchText(u).then(x => parseRss(x, name))));
+  const all = res.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+  const now = Date.now() / 1000, seen = new Set(), out = [];
+  for (const n of all.sort((a, b) => b.ts - a.ts)) {
+    if (now - n.ts > 36 * 3600 || n.ts > now + 600) continue;
+    const k = n.title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60);
+    if (seen.has(k)) continue; seen.add(k); out.push(n);
+    if (out.length >= MAX_NEWS) break;
+  }
+  return out;
+}
+async function fetchText(u) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch(u, {signal: c.signal, headers: {'user-agent': 'Mozilla/5.0 (compatible; KriptoSignal/1.0)', accept: 'application/rss+xml, application/xml, text/xml'}});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.text();
+  } finally { clearTimeout(t); }
+}
+const tag = (s, t) => { const m = s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, 'i')); return m ? m[1].replace(/^\s*<!\[CDATA\[/, '').replace(/\]\]>\s*$/, '').trim() : ''; };
+const unent = s => s.replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d)).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  .replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+function parseRss(xml, source) {
+  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [];
+  return items.slice(0, 30).map(it => {
+    const title = unent(tag(it, 'title')), link = unent(tag(it, 'link')) || unent(tag(it, 'guid'));
+    const ts = Math.floor(Date.parse(tag(it, 'pubDate') || tag(it, 'dc:date')) / 1000);
+    return {title, url: /^https?:\/\//.test(link) ? link : '', source, ts};
+  }).filter(n => n.title && n.ts > 0);
+}
+
+/* ---------- DeepSeek ---------- */
+async function askDeepSeek(env, coins, news) {
+  const lines = news.map((n, i) => `${i}. [${n.source}, ${new Date(n.ts * 1000).toISOString().slice(0, 16)}Z] ${n.title}`).join('\n');
+  const sys = 'You are a careful crypto market analyst. You judge only from the given headlines; you never invent facts. Output strict JSON.';
+  const user = `Coins we track: ${coins.join(', ') || 'BTC, ETH'}.
+
+Latest crypto news headlines (index. [source, UTC time] title):
+${lines}
+
+Tasks:
+1. For each tracked coin that these headlines clearly concern (directly, or via its ecosystem, ETF, regulation, hack, listing, unlock), estimate the likely effect on that coin's price over the next 24 hours as a score from -1 (strongly negative) to 1 (strongly positive). Leave out coins with no relevant news. Do not give every coin the same market-wide score.
+2. "market": the overall effect of the news on the whole crypto market over the next 24 hours, -1 to 1.
+3. "summary_uz": 2-3 short sentences in Uzbek (Latin script) on the most important news today and what it may mean for the market. Plain words, no hype.
+4. "headlines": sentiment of each headline index for prices: 1 positive, -1 negative, 0 neutral.
+
+Answer with JSON only, exactly this shape:
+{"coins":{"SYM":{"s":0.4,"r_uz":"Uzbek reason, max 12 words"}},"market":0.1,"summary_uz":"...","headlines":{"0":1,"1":0}}`;
+  const models = [env.DEEPSEEK_MODEL || 'deepseek-v4-flash', 'deepseek-chat'];
+  let lastErr;
+  for (const model of [...new Set(models)]) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
+    try {
+      const r = await fetch('https://api.deepseek.com/chat/completions', {
+        method: 'POST', signal: c.signal,
+        headers: {'content-type': 'application/json', authorization: 'Bearer ' + env.DEEPSEEK_API_KEY},
+        body: JSON.stringify({model, temperature: 0.2, max_tokens: 2000, response_format: {type: 'json_object'}, messages: [{role: 'system', content: sys}, {role: 'user', content: user}]}),
+      });
+      if (!r.ok) { lastErr = new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 150)}`); if (r.status === 400 || r.status === 404) continue; throw lastErr; }
+      const j = await r.json();
+      const out = JSON.parse(j.choices?.[0]?.message?.content || '{}');
+      return clean(out, coins, news, model);
+    } catch (e) { lastErr = e; if (e?.name === 'AbortError') throw new Error('DeepSeek javob bermadi (45 s)'); }
+    finally { clearTimeout(t); }
+  }
+  throw lastErr || new Error('noma\'lum xato');
+}
+function clean(o, coins, news, model) {
+  const num = x => Math.max(-1, Math.min(1, Number(x) || 0));
+  const str = (x, n) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const cs = {};
+  for (const [k, v] of Object.entries(o.coins || {})) {
+    const K = k.toUpperCase();
+    if (coins.length && !coins.includes(K)) continue;
+    const s = num(v?.s); if (!s) continue;
+    cs[K] = {s: Math.round(s * 100) / 100, r: str(v?.r_uz ?? v?.r, 140)};
+  }
+  const hs = o.headlines || {};
+  news.forEach((n, i) => { const s = Math.sign(num(hs[i] ?? hs[String(i)])); if (s) n.s = s; });
+  return {coins: cs, market: Math.round(num(o.market) * 100) / 100, summary_uz: str(o.summary_uz, 600), model};
+}

@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kripto signal paneli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e7eef7);--mute:light-dark(#5a6b80,#93a4b8);--line:light-dark(#e3e9f0,#1e3048);--card:light-dark(#f6f9fc,#11223a);--sky:#4fb3e8;--skyd:light-dark(#4fb3e8,#123a5c);--acc:#ff7a1a;--up:light-dark(#0f9d58,#34d17f);--dn:light-dark(#d93025,#ff6b5e);--wait:light-dark(#8a97a8,#7f91a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.scroll{overflow-x:auto}
+button{font:600 15px Inter,sans-serif;border:0;border-radius:10px;cursor:pointer;min-height:44px;padding:0 18px}
+button:focus-visible,a:focus-visible,tr:focus-visible,.coin:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.up{color:var(--up)}.dn{color:var(--dn)}.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--skyd);color:#0b1726;padding:28px 0 30px}
+:root[data-theme=dark] #top{color:#e7eef7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #top{color:#e7eef7}}
+#top .row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+#top h1{font-size:clamp(30px,4.4vw,48px);font-weight:700;max-width:22ch}
+#lead{font-size:18px;margin:10px 0 0;max-width:66ch}
+#refresh{background:var(--acc);color:#10223a}
+#refresh[disabled]{opacity:.6;cursor:wait}
+#stamp{font-size:14px;margin-top:6px;text-align:end}
+#kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.kpi{background:rgba(255,255,255,.55);border-radius:14px;padding:14px 16px}
+:root[data-theme=dark] .kpi{background:rgba(255,255,255,.07)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .kpi{background:rgba(255,255,255,.07)}}
+.kpi b{display:block;font:700 28px/1.1 Outfit,Inter,sans-serif;margin-top:4px}
+.kpi span{font-size:14px}
+@media(max-width:760px){#kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#err,#warn{display:none;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:15px}
+#err{background:#fff1e6;color:#7a3300}
+#warn{background:#10223a;color:#fff}
+#ai{display:none;background:#10223a;color:#fff;border-radius:14px;padding:14px 18px;margin-top:16px}
+#ai b{font:600 15px Inter,sans-serif;color:var(--acc)}#ai p{margin:4px 0;font-size:16px;max-width:90ch}#ai span{font-size:13px;opacity:.75}
+#prog{display:none;background:rgba(255,255,255,.75);color:#10223a;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:15px}
+</style>
+<header id="top">
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <h1 id="headline">Bozor ma'lumotlari yuklanmoqda…</h1>
+        <p id="lead">Narxlar va 90 kunlik tarix yig'ilmoqda, model o'qitilmoqda. Birinchi ochilishda 1–2 daqiqa olishi mumkin.</p>
+      </div>
+      <div>
+        <button id="refresh" type="button">Yangilash</button>
+        <div id="stamp">&nbsp;</div>
+      </div>
+    </div>
+    <div id="kpis">
+      <div class="kpi"><span>Qo'rquv va ochko'zlik indeksi</span><b id="k-fg">—</b><span id="k-fg2">&nbsp;</span></div>
+      <div class="kpi"><span>Butun bozor, 24 soat</span><b id="k-mkt">—</b><span id="k-mkt2">&nbsp;</span></div>
+      <div class="kpi"><span>Bitcoin, 24 soat</span><b id="k-btc">—</b><span id="k-btc2">&nbsp;</span></div>
+      <div class="kpi"><span>Model tekshiruvda</span><b id="k-mod">—</b><span id="k-mod2">&nbsp;</span></div>
+    </div>
+    <div id="ai" role="status"><b>AI xulosasi</b><p id="ai-t">DeepSeek yangiliklarni o'qimoqda…</p><span id="ai-m"></span></div>
+    <div id="prog" role="status"></div>
+    <div id="warn" role="status"></div>
+    <div id="err" role="alert"></div>
+  </div>
+</header>
+
+<style>
+#boards{padding:28px 0 8px}
+#boards .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:900px){#boards .cols{grid-template-columns:minmax(0,1fr)}}
+.col h2{font-size:22px;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.col .sub{font-size:14px;color:var(--mute);margin:0 0 12px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.col.buy .dot{background:var(--up)}.col.wait .dot{background:var(--wait)}.col.sell .dot{background:var(--dn)}
+.col .n{font:600 15px Inter,sans-serif;color:var(--mute)}
+.coin{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;border:2px solid transparent}
+.coin:hover{border-color:var(--line)}
+.coin .h{display:flex;align-items:center;gap:10px}
+.coin img{width:28px;height:28px;border-radius:50%;flex:none;background:var(--line)}
+.coin .nm{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coin .sc{font:700 22px Outfit,Inter,sans-serif;flex:none}
+.coin .px{font-size:14px;color:var(--mute);margin:2px 0 8px 38px}
+.coin .pb{font-size:14px;margin:8px 0 0}
+.bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px}
+.coin ul{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.coin li{padding:2px 0 2px 18px;position:relative}
+.coin li::before{content:"";position:absolute;left:3px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--wait)}
+.coin li.p::before{background:var(--up)}.coin li.m::before{background:var(--dn)}
+.empty{color:var(--mute);font-size:15px;padding:10px 0}
+.more{background:transparent;color:var(--ink);border:1px solid var(--line);width:100%}
+</style>
+<section id="boards">
+  <div class="wrap">
+    <div class="cols">
+      <div class="col buy"><h2><span class="dot"></span>Sotib olishga mos <span class="n" id="n-buy"></span></h2><p class="sub">Keyingi 24 soatda boshqalardan yaxshiroq bo'lishi kutilayotganlar</p><div id="l-buy"></div></div>
+      <div class="col wait"><h2><span class="dot"></span>Kutish <span class="n" id="n-wait"></span></h2><p class="sub">Aniq ustunlik ko'rinmayotganlar</p><div id="l-wait"></div></div>
+      <div class="col sell"><h2><span class="dot"></span>Sotish yoki chetlab o'tish <span class="n" id="n-sell"></span></h2><p class="sub">Keyingi 24 soatda boshqalardan yomonroq bo'lishi kutilayotganlar</p><div id="l-sell"></div></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#detail{padding:18px 0}
+#detail .box{background:var(--card);border-radius:18px;padding:22px}
+#detail .hd{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}
+#detail .hd img{width:40px;height:40px;border-radius:50%}
+#detail h2{font-size:28px}
+#d-sig{font:700 15px Inter,sans-serif;border-radius:30px;padding:6px 14px;color:#fff}
+#d-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;margin-top:16px}
+@media(max-width:900px){#d-grid{grid-template-columns:minmax(0,1fr)}}
+#chart{width:100%;height:260px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:6px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 120px 46px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.f .lb b{display:block;font-weight:600;font-size:14px}
+.f .lb span{color:var(--mute);font-size:13px;display:block}
+.fb{position:relative;height:10px;background:var(--line);border-radius:5px}
+.fb::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mute)}
+.fb i{position:absolute;top:0;bottom:0;border-radius:5px}
+.f .v{text-align:end;font-weight:600}
+#d-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+#d-stats div{font-size:13px;color:var(--mute)}#d-stats b{display:block;color:var(--ink);font:600 18px Outfit,Inter,sans-serif}
+@media(max-width:600px){#d-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.f{grid-template-columns:minmax(0,1fr) 80px 40px}}
+</style>
+<section id="detail" hidden>
+  <div class="wrap">
+    <div class="box">
+      <div class="hd"><img id="d-img" alt=""><h2 id="d-name"></h2><span id="d-sig"></span><span id="d-score" class="mute"></span></div>
+      <div id="d-grid">
+        <div>
+          <svg id="chart" role="img" aria-label="7 kunlik narx grafigi"></svg>
+          <div class="legend"><span><i style="background:var(--ink)"></i>Narx (7 kun, soatlik)</span><span><i style="background:var(--sky)"></i>EMA 12</span><span><i style="background:var(--acc)"></i>EMA 48</span></div>
+          <div id="d-stats"></div>
+        </div>
+        <div><h3 style="font-size:18px;margin-bottom:6px">Bahoga nima ta'sir qildi</h3><div id="d-factors"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#all{padding:18px 0}
+#all h2,#check h2,#hist h2,#news h2,#how h2{font-size:26px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-weight:600;color:var(--mute);font-size:13px;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+#tbl tbody tr{cursor:pointer}#tbl tbody tr:hover{background:var(--card)}
+td.nm{font-weight:600}.nmw{display:flex;align-items:center;gap:8px}
+td.nm img{width:22px;height:22px;border-radius:50%;flex:none}
+.tag{display:inline-block;font-size:13px;font-weight:600;border-radius:20px;padding:2px 10px;color:#fff}
+.num{text-align:end}
+</style>
+<section id="all">
+  <div class="wrap">
+    <h2 id="all-h">Barcha tangalar</h2>
+    <p class="mute" style="margin:-4px 0 12px">Ustun nomini bossangiz saralanadi. Qatorni bossangiz batafsil tahlil ochiladi.</p>
+    <div class="scroll"><table id="tbl"><thead><tr>
+      <th data-k="rank">#</th><th data-k="name">Tanga</th><th data-k="score" class="num">Ball</th><th data-k="score">Signal</th><th data-k="pUp" class="num">O'sish ehtimoli</th><th data-k="price" class="num">Narx</th><th data-k="c1" class="num">1 soat</th><th data-k="c24" class="num">24 soat</th><th data-k="c7" class="num">7 kun</th><th data-k="rsi" class="num">RSI</th><th data-k="fund" class="num">Funding</th>
+    </tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<style>
+#check,#hist{padding:18px 0}
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cards4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:900px){.cards4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.cards3{grid-template-columns:minmax(0,1fr)}}
+.stat{background:var(--card);border-radius:14px;padding:16px}
+.stat b{display:block;font:700 34px/1.1 Outfit,Inter,sans-serif;margin:4px 0}
+.stat span{font-size:14px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin-top:10px;max-width:80ch}
+#rules{margin-top:22px}
+#rules h3{font-size:20px;margin-bottom:8px}
+.rl{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.rl span{display:block;color:var(--mute);font-size:13px}
+@media(max-width:600px){.rl{grid-template-columns:minmax(0,1fr) 90px}}
+#calib{margin-top:22px}
+#calib h3{font-size:20px;margin-bottom:8px}
+.cb{display:grid;grid-template-columns:150px minmax(0,1fr) 60px;gap:12px;align-items:center;padding:6px 0;font-size:14px}
+.cb .bar{height:14px}
+@media(max-width:600px){.cb{grid-template-columns:100px minmax(0,1fr) 48px}}
+</style>
+<section id="check">
+  <div class="wrap">
+    <h2>Model qanchalik to'g'ri ishlayapti?</h2>
+    <p class="mute" style="margin:-4px 0 14px" id="bt-lead">Model tarixning eski qismida o'qitiladi, keyin u hech ko'rmagan oxirgi kunlarda tekshiriladi.</p>
+    <div class="cards4" id="bt"></div>
+    <p class="note" id="bt-note"></p>
+    <div id="calib"><h3>Ball va haqiqiy natija</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Tekshiruv davrida har bir ball guruhidagi tangalarning 24 soatdan keyin narxi o'sgan holatlar ulushi. Kartalardagi "o'sish ehtimoli" shu jadvaldan olinadi.</p><div id="cb"></div></div>
+    <div id="rules"><h3>Hozir bozorda nima ishlayapti</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Model oxirgi 90 kunda qaysi belgilar keyingi 24 soatni yaxshiroq oldindan aytganini o'zi topdi. Ustun qanchalik uzun bo'lsa, o'sha belgi shunchalik muhim.</p><div id="rl"></div></div>
+  </div>
+</section>
+
+<section id="hist">
+  <div class="wrap">
+    <h2>Signallar tarixi</h2>
+    <p class="mute" style="margin:-4px 0 14px">Sahifa har soatda signallarni shu kompyuterda saqlab boradi va 24 soatdan keyin natijasini tekshiradi. Sahifani qanchalik ko'p ochsangiz, bu statistika shunchalik aniq bo'ladi.</p>
+    <div class="cards3" id="hs"></div>
+    <div class="scroll" style="margin-top:14px"><table id="htbl"><thead><tr><th>Vaqt</th><th>Tanga</th><th>Signal</th><th class="num">Narx</th><th class="num">24 soatdan keyin</th><th class="num">Bozor o'rtachasi</th><th>Natija</th></tr></thead><tbody></tbody></table></div>
+    <button id="clr" class="more" type="button" style="margin-top:12px;max-width:260px">Tarixni tozalash</button>
+  </div>
+</section>
+
+<style>
+#news{padding:18px 0}
+#nlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px}
+@media(max-width:760px){#nlist{grid-template-columns:minmax(0,1fr)}}
+.nw{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.nw a{color:var(--ink);text-decoration:none;font-weight:500}.nw a:hover{text-decoration:underline}
+.nw .m{font-size:13px;color:var(--mute);margin-top:3px}
+.nw .s{font-weight:700}
+</style>
+<section id="news">
+  <div class="wrap">
+    <h2>So'nggi yangiliklar</h2>
+    <p class="mute" style="margin:-4px 0 12px">CoinDesk, Cointelegraph, Decrypt, The Block va Bitcoin Magazine sarlavhalari. Har soatda DeepSeek ularni o'qib, har bir tangaga ta'sirini baholaydi va bu baho tanganing ballga qo'shiladi.</p>
+    <div id="nlist"><p class="empty">Yuklanmoqda…</p></div>
+  </div>
+</section>
+
+<style>
+#how{padding:18px 0 40px}
+#how details{background:var(--card);border-radius:14px;padding:16px 18px;margin-bottom:10px}
+#how summary{font-weight:600;cursor:pointer;min-height:28px}
+#how ul{margin:8px 0 0;padding-left:20px}#how li{margin:4px 0}
+footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color:var(--mute)}
+</style>
+<section id="how">
+  <div class="wrap">
+    <h2>Qanday ishlaydi</h2>
+    <details><summary>Ball qanday hisoblanadi</summary>
+      <p>Har bir tanga uchun har soatda 10 ta belgi o'lchanadi: 1, 6, 24, 72 va 168 soatlik narx o'zgarishi, trend (EMA12/EMA48), RSI, 7 kunlik oraliqdagi o'rni, tebranish darajasi va savdo hajmining o'zgarishi. Belgilar 50 ta tanga orasida solishtiriladi: qaysi tanga boshqalarga nisbatan kuchli yoki kuchsiz.</p>
+      <p>Model oxirgi ~90 kunlik soatlik tarixda bu belgilardan qaysilari keyingi 24 soatda boshqalardan yaxshi yoki yomon bo'lishni oldindan aytganini hisoblaydi (ridge regressiya). Bozor o'zgarsa, model ham har soatda o'zini qayta sozlaydi.</p>
+      <p>Ball tanganing 50 ta tanga orasidagi o'rni: 100 eng yaxshi, 0 eng yomon. Eng yuqori 10 ta "Sotib olishga mos", eng past 10 ta "Sotish yoki chetlab o'tish". Fyuchers funding va DeepSeek'ning yangiliklar bahosi ballga qo'shimcha sifatida ta'sir qiladi. AI bahosi tarixiy tekshiruvga kirmaydi, uning foydasi "Signallar tarixi" bo'limida vaqt o'tib ko'rinadi.</p>
+      <p>"O'sish ehtimoli" taxmin qilingan raqam emas: bu model tekshiruv davrida aynan shu ball guruhidagi tangalarda narx 24 soatdan keyin necha foiz holatda o'sganini ko'rsatadi.</p>
+    </details>
+    <details><summary>Qaysi tangalar olinadi</summary>
+      <p>Bozor kapitalizatsiyasi bo'yicha eng yirik 50 ta tanga. Stablecoinlar, "wrapped" va "staked" tokenlar, tokenlashtirilgan fondlar va oltin tokenlari chiqarib tashlanadi. Kunlik savdo hajmi 15 mln dollardan kam bo'lgan tangalar ham olinmaydi.</p>
+    </details>
+    <details><summary>Ma'lumotlar qayerdan olinadi</summary>
+      <ul>
+        <li>Narxlar, hajm, 7 kunlik grafik va fyuchers funding: CoinGecko.</li>
+        <li>90 kunlik soatlik tarix (model o'qitish uchun): CoinGecko. U birinchi ochilishda bir marta yuklanadi, brauzerda saqlanadi va keyin har 5 daqiqada o'zi yangilanib boradi.</li>
+        <li>Qo'rquv va ochko'zlik indeksi: alternative.me.</li>
+        <li>Yangiliklar: CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine. Ularni har soatda DeepSeek AI o'qib baholaydi. AI kaliti saytda emas, Cloudflare serverida yashirin saqlanadi.</li>
+        <li>Barcha manbalar bepul, kalit talab qilinmaydi. Narxlar har 5 daqiqada yangilanadi.</li>
+      </ul>
+    </details>
+    <details><summary>Muhim eslatma</summary>
+      <p>Ball va ehtimol o'tmishdagi qonuniyatlarga asoslangan, kafolat bermaydi. "Model tekshiruvda" ko'rsatkichi 50% dan past bo'lsa, model hozir bozorda ustunlik topmagan, signallarga kam ishoning.</p>
+    </details>
+  </div>
+</section>
+<footer><div class="wrap" id="foot">Manbalar: CoinGecko, CryptoCompare, alternative.me.</div></footer>
+
+<script>
+{
+const API = {
+  markets: 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=150&page=1&sparkline=true&price_change_percentage=1h,24h,7d',
+  global: 'https://api.coingecko.com/api/v3/global',
+  deriv: 'https://api.coingecko.com/api/v3/derivatives',
+  fng: 'https://api.alternative.me/fng/?limit=30',
+  ai: coins => '/api/ai?coins=' + encodeURIComponent(coins.join(',')),
+  hist: id => `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=90`
+};
+const N_COINS = 50, PICK = 10, REFRESH_MS = 5 * 60 * 1000, H = 3600000, HOR = 24;
+const HKEY = 'ksp_history_v2', CKEY = 'ksp_cg_v1';
+const SKIP = new Set(['tether','usd-coin','dai','first-digital-usd','ethena-usde','usds','paypal-usd','true-usd','frax','usdd','wrapped-bitcoin','staked-ether','wrapped-steth','weth','wrapped-eeth','coinbase-wrapped-btc','binance-peg-weth','tether-gold','pax-gold','binance-bridged-usdt-bnb-smart-chain','blackrock-usd-institutional-digital-liquidity-fund','susds','ethena-staked-usde','jito-staked-sol','rocket-pool-eth','mantle-staked-ether','lombard-staked-btc','solv-btc','kelp-dao-restaked-eth','usd1-wlfi','leo-token','whitebit','global-dollar','ripple-usd','falcon-usd','usdtb','syrupusdc','spiko-us-t-bills-money-market-fund','spiko-eu-t-bills-money-market-fund','ondo-us-dollar-yield','hashnote-usyc','binance-staked-sol','marinade-staked-sol','renzo-restaked-eth','ether-fi-staked-eth','clbtc','coinbase-wrapped-staked-eth']);
+const BADNAME = /wrapped|staked|bridged|restaked|\busd|usd\b|fund|treasury|t-bill|gold|money market|yield|bond|\beur|heloc|loan|credit|receivable|tokenized|real estate/i;
+
+const FEAT = [
+  {k: 'r1',  lb: '1 soatlik harakat',   lb2: 'So\'nggi soatdagi harakat', pos: 'davom etmoqda', neg: 'ko\'pincha teskari qaytmoqda'},
+  {k: 'r6',  lb: '6 soatlik harakat',   lb2: '6 soatlik harakat', pos: 'davom etmoqda', neg: 'ko\'pincha teskari qaytmoqda'},
+  {k: 'r24', lb: '24 soatlik harakat',  lb2: 'Bir kunlik harakat', pos: 'davom etmoqda', neg: 'ko\'pincha teskari qaytmoqda'},
+  {k: 'r72', lb: '3 kunlik harakat',    lb2: '3 kunlik harakat', pos: 'davom etmoqda', neg: 'ko\'pincha teskari qaytmoqda'},
+  {k: 'r168',lb: '7 kunlik harakat',    lb2: 'Haftalik harakat', pos: 'davom etmoqda', neg: 'ko\'pincha teskari qaytmoqda'},
+  {k: 'trend', lb: 'Trend (EMA12/EMA48)', lb2: 'Trend', pos: 'trend yo\'nalishida yurganlar yutmoqda', neg: 'trendga qarshi qaytish kuzatilmoqda'},
+  {k: 'rsi', lb: 'RSI',                  lb2: 'RSI', pos: 'RSI yuqori (kuchli) tangalar yutmoqda', neg: 'RSI past (ko\'p sotilgan) tangalar qaytib o\'smoqda'},
+  {k: 'pos', lb: '7 kunlik oraliqdagi o\'rni', lb2: 'Haftalik eng yuqori/past nuqtaga yaqinlik', pos: 'eng yuqori nuqtaga yaqinlar yuqorilashda davom etmoqda', neg: 'eng past nuqtaga yaqinlar qaytib o\'smoqda'},
+  {k: 'vol', lb: 'Tebranish darajasi',  lb2: 'Tebranish', pos: 'keskin tebranadigan tangalar yutmoqda', neg: 'barqarorroq tangalar yutmoqda'},
+  {k: 'vr',  lb: 'Savdo hajmi o\'zgarishi', lb2: 'Savdo hajmi o\'sishi', pos: 'hajmi oshgan tangalar yutmoqda', neg: 'hajmi keskin oshganlar keyin bo\'shashmoqda'}
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const pct = (x, d = 1) => x == null || !isFinite(x) ? '—' : (x > 0 ? '+' : '') + x.toFixed(d) + '%';
+const cls = x => x > 0 ? 'up' : x < 0 ? 'dn' : '';
+const fmtP = p => p == null || !isFinite(p) ? '—' : '$' + (p >= 1000 ? p.toLocaleString('en-US', {maximumFractionDigits: 0}) : p >= 1 ? p.toLocaleString('en-US', {maximumFractionDigits: 2}) : p.toPrecision(4));
+const fmtBig = x => x >= 1e12 ? '$' + (x / 1e12).toFixed(2) + ' trln' : x >= 1e9 ? '$' + (x / 1e9).toFixed(1) + ' mlrd' : '$' + Math.round(x / 1e6) + ' mln';
+const pad = n => String(n).padStart(2, '0');
+const tstr = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const SIG = {buy: {t: 'Sotib olishga mos', c: 'var(--up)'}, wait: {t: 'Kutish', c: 'var(--wait)'}, sell: {t: 'Sotish / chetlab o\'tish', c: 'var(--dn)'}};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- maths ---------- */
+function emaArr(a, n) { const k = 2 / (n + 1), o = new Array(a.length).fill(NaN); let s = NaN; for (let i = 0; i < a.length; i++) { const x = a[i]; if (!isFinite(x)) continue; s = isFinite(s) ? x * k + s * (1 - k) : x; o[i] = s; } return o; }
+function rsiArr(a, n = 14) {
+  const o = new Array(a.length).fill(NaN); let g = 0, l = 0, c = 0, prev = NaN;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]; if (!isFinite(x)) { prev = NaN; c = 0; g = l = 0; continue; }
+    if (isFinite(prev)) { const d = x - prev, up = Math.max(d, 0), dn = Math.max(-d, 0);
+      if (c < n) { g += up / n; l += dn / n; c++; } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; }
+      if (c >= n) o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); }
+    prev = x;
+  }
+  return o;
+}
+const lr = (a, i, h) => (i - h >= 0 && a[i] > 0 && a[i - h] > 0) ? Math.log(a[i] / a[i - h]) : NaN;
+
+/* Feature values of one coin at hour i (raw, before cross-sectional scaling) */
+function prep(c, v) { return {c, v, e12: emaArr(c, 12), e48: emaArr(c, 48), rsi: rsiArr(c)}; }
+function featAt(P, i, useVol) {
+  const c = P.c; if (!(c[i] > 0) || i < 168) return null;
+  const x = {r1: lr(c, i, 1), r6: lr(c, i, 6), r24: lr(c, i, 24), r72: lr(c, i, 72), r168: lr(c, i, 168), trend: P.e12[i] / P.e48[i] - 1, rsi: P.rsi[i]};
+  let lo = Infinity, hi = -Infinity; for (let j = i - 167; j <= i; j++) { const y = c[j]; if (y > 0) { if (y < lo) lo = y; if (y > hi) hi = y; } }
+  x.pos = hi > lo ? (c[i] - lo) / (hi - lo) : 0.5;
+  let s = 0, s2 = 0, m = 0; for (let j = i - 23; j <= i; j++) { const r = lr(c, j, 1); if (isFinite(r)) { s += r; s2 += r * r; m++; } }
+  x.vol = m > 5 ? Math.sqrt(Math.max(s2 / m - (s / m) ** 2, 0)) : NaN;
+  if (useVol && P.v) { const a = P.v[i]; let b = 0, m = 0; for (let j = i - 167; j <= i; j++) if (P.v[j] > 0) { b += P.v[j]; m++; } x.vr = a > 0 && m > 24 ? Math.log(a / (b / m)) : 0; }
+  else x.vr = 0;
+  for (const f of FEAT) if (!isFinite(x[f.k])) return null;
+  return x;
+}
+/* robust cross-sectional z-score of a list of numbers */
+function zs(arr) {
+  const s = [...arr].sort((a, b) => a - b), med = s[s.length >> 1];
+  const mad = [...arr].map(x => Math.abs(x - med)).sort((a, b) => a - b)[arr.length >> 1] * 1.4826 || 1e-9;
+  return arr.map(x => clamp((x - med) / mad, -3, 3));
+}
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    const d = M[c][c] || 1e-12;
+    for (let r = 0; r < n; r++) if (r !== c) { const k = M[r][c] / d; for (let j = c; j <= n; j++) M[r][j] -= k * M[c][j]; }
+  }
+  return M.map((r, i) => r[n] / (r[i] || 1e-12));
+}
+function ridge(rows, lam) {
+  const p = FEAT.length, A = Array.from({length: p}, () => new Array(p).fill(0)), b = new Array(p).fill(0);
+  for (const r of rows) for (let i = 0; i < p; i++) { b[i] += r.x[i] * r.y; for (let j = i; j < p; j++) A[i][j] += r.x[i] * r.x[j]; }
+  for (let i = 0; i < p; i++) for (let j = 0; j < i; j++) A[i][j] = A[j][i];
+  const tr = A.reduce((s, r, i) => s + r[i], 0) / p;
+  for (let i = 0; i < p; i++) A[i][i] += lam * tr;
+  return solve(A, b);
+}
+const dot = (w, x) => w.reduce((s, wi, i) => s + wi * x[i], 0);
+
+/* ---------- data ---------- */
+async function getJSON(url, ms = 20000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, {signal: c.signal}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function pool(items, n, fn) { let i = 0; const run = async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } }; await Promise.all(Array.from({length: n}, run)); }
+
+const POS = /\b(surge|surges|soar|soars|rally|rallies|jump|jumps|gain|gains|record high|all-time high|ath|approv\w*|bullish|adopt\w*|partnership|upgrade|inflow\w*|breakout|rise|rises|climb\w*|rebound\w*|boost\w*|launch\w*)\b/i;
+const NEG = /\b(hack\w*|exploit\w*|crash\w*|plunge\w*|drop|drops|fall|falls|lawsuit|sue[sd]?|ban|bans|banned|charge[sd]|outflow\w*|bearish|liquidat\w*|delist\w*|scam|fraud|halt\w*|outage|dump\w*|sell-?off|probe|slump\w*|tumble\w*|warn\w*)\b/i;
+
+function readJ(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } }
+function writeJ(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+
+/* 90-day hourly history from CoinGecko, fetched once per coin and kept up to date from the 7-day sparkline.
+   Series: {t0: hour index (ms / 1h), c: prices[], v: 24h volume[]} */
+const nowHour = () => Math.floor(Date.now() / H);
+function putPoint(s, hr, price, vol) {
+  if (!s.c.length) { s.t0 = hr; s.c.push(price); s.v.push(vol || 0); return; }
+  const k = hr - s.t0; if (k < 0) return;
+  while (s.c.length < k) { s.c.push(s.c[s.c.length - 1]); s.v.push(s.v[s.v.length - 1]); }
+  if (k < s.c.length) { s.c[k] = price; if (vol) s.v[k] = vol; } else { s.c.push(price); s.v.push(vol || s.v[s.v.length - 1] || 0); }
+}
+function trimS(s) { if (s.c.length > 2150) { const cut = s.c.length - 2150; s.c = s.c.slice(cut); s.v = s.v.slice(cut); s.t0 += cut; } }
+function mergeSpark(cache, list) {
+  const nh = nowHour();
+  for (const c of list) {
+    const s = cache.s[c.id]; if (!s || !s.c.length) continue;
+    const sp = c.sparkline_in_7d?.price || [], n = sp.length;
+    if (s.t0 + s.c.length - 1 < nh - n + 2) { s.stale = true; continue; }
+    sp.forEach((p, i) => { if (p > 0) putPoint(s, nh - (n - i), p, 0); });
+    putPoint(s, nh, c.current_price, c.total_volume);
+    trimS(s);
+  }
+}
+const histCache = readJ(CKEY, {s: {}});
+function saveCache() {
+  const sm = {s: {}};
+  for (const k in histCache.s) { const x = histCache.s[k]; sm.s[k] = {t0: x.t0, c: x.c.map(v => +(+v).toPrecision(6)), v: x.v.map(v => Math.round(v)), fetched: x.fetched, failed: x.failed}; }
+  writeJ(CKEY, sm);
+}
+let worker = null;
+function needsHistory(c) { const s = histCache.s[c.id]; return !s || (!s.failed && (s.stale || s.c.length < 400)); }
+async function historyWorker() {
+  let delay = self.KSP_FAST ? 20 : 2500;
+  while (true) {
+    const list = state.last?.list || [];
+    const todo = list.filter(needsHistory);
+    state.histTodo = todo.length; state.histTotal = list.length; renderProgress();
+    if (!todo.length) break;
+    const c = todo[0];
+    let ok = false;
+    for (let tries = 0; tries < 3 && !ok; tries++) {
+      try {
+        const j = await getJSON(API.hist(c.id), 30000);
+        if (!Array.isArray(j?.prices) || j.prices.length < 200) throw new Error('bo\'sh');
+        const s = {t0: 0, c: [], v: []}, vols = new Map((j.total_volumes || []).map(([t, v]) => [Math.floor(t / H), v]));
+        for (const [t, p] of j.prices) if (p > 0) putPoint(s, Math.floor(t / H), p, vols.get(Math.floor(t / H)) || 0);
+        trimS(s); s.fetched = Date.now(); histCache.s[c.id] = s;
+        mergeSpark(histCache, [c]); saveCache(); ok = true;
+      } catch (e) {
+        if (String(e?.message).includes('429') || e?.name === 'AbortError' || e instanceof TypeError) { delay = Math.min(delay * 1.5, 12000); await sleep(60000); }
+        else await sleep(delay);
+      }
+    }
+    if (!ok) histCache.s[c.id] = {t0: nowHour(), c: [], v: [], fetched: Date.now(), failed: true};
+    const left = (state.last?.list || []).filter(needsHistory).length;
+    if (ok && (left === 0 || left % 10 === 0)) rebuild();
+    await sleep(delay);
+  }
+  worker = null; rebuild();
+}
+function renderProgress() {
+  const el = $('prog'), t = state.histTodo, n = state.histTotal;
+  if (!t) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.textContent = `Model uchun 90 kunlik tarix yuklanmoqda: ${n - t}/${n} ta tanga. Bu faqat birinchi marta bo'ladi va 3–5 daqiqa oladi (bepul manba cheklovi). Sahifani yopmang: shu vaqtda model 7 kunlik ma'lumotda ishlaydi, yuklash tugagach o'zi yangilanadi.`;
+}
+
+let state = {coins: [], fg: null, fgHist: [], glob: null, news: [], fetchedAt: 0, sel: null, sortK: 'score', sortD: -1, model: null};
+let busy = false;
+
+async function load() {
+  if (busy) return; busy = true;
+  const btn = $('refresh'); btn.disabled = true; btn.textContent = 'Yuklanmoqda…';
+  const errs = [];
+  try {
+    const [mk, gl, dv, fg] = await Promise.allSettled([getJSON(API.markets), getJSON(API.global), getJSON(API.deriv, 30000), getJSON(API.fng)]);
+    if (mk.status !== 'fulfilled' || !Array.isArray(mk.value)) {
+      errs.push('CoinGecko narxlarni bermadi (' + (mk.reason?.message || 'xato') + '). Odatda bu bepul cheklov tufayli bo\'ladi; 1–2 daqiqadan keyin "Yangilash" ni bosing.');
+      showErr(errs); return;
+    }
+    const glob = gl.status === 'fulfilled' ? gl.value?.data : null;
+    if (!glob) errs.push('Umumiy bozor ma\'lumoti olinmadi.');
+    let fund = {};
+    if (dv.status === 'fulfilled' && Array.isArray(dv.value)) fund = aggFunding(dv.value); else errs.push('Fyuchers (funding) ma\'lumoti olinmadi.');
+    let fgv = null, fgHist = [];
+    if (fg.status === 'fulfilled' && fg.value?.data?.length) { fgHist = fg.value.data.map(x => +x.value); fgv = {v: +fg.value.data[0].value}; } else errs.push('Qo\'rquv va ochko\'zlik indeksi olinmadi.');
+    const news = state.ai?.news || [];
+
+    const list = pickCoins(mk.value);
+    for (const id in histCache.s) if (histCache.s[id].failed && histCache.s[id].fetched < Date.now() - 6 * H) delete histCache.s[id];
+    mergeSpark(histCache, list); saveCache();
+    state.fetchedAt = Date.now();
+    state.glob = glob; state.fg = fgv; state.fgHist = fgHist; state.news = news;
+    state.last = {list, fund, news};
+    rebuild(false);
+    showErr(errs);
+    if (!worker && list.some(needsHistory)) worker = historyWorker();
+    saveHistory(); render();
+    loadAI(list);
+  } catch (e) {
+    errs.push('Kutilmagan xato: ' + (e?.message || e)); showErr(errs);
+  } finally {
+    busy = false; btn.textContent = 'Yangilash';
+    setTimeout(() => { btn.disabled = false; }, 20000);
+  }
+}
+
+/* DeepSeek news assessment from our own Cloudflare Worker (/api/ai); refreshed at most every 30 minutes */
+let aiBusy = false;
+async function loadAI(list) {
+  if (location.protocol === 'file:') { $('ai').style.display = 'none'; return; }
+  if (aiBusy || (state.ai && Date.now() - state.aiAt < 30 * 60000)) return;
+  aiBusy = true;
+  if (!state.ai) { $('ai').style.display = 'block'; $('ai-t').textContent = "DeepSeek so'nggi yangiliklarni o'qib, tangalarga ta'sirini baholamoqda… (10–40 soniya)"; $('ai-m').textContent = ''; }
+  try {
+    const j = await getJSON(API.ai(list.map(c => c.symbol.toUpperCase())), 70000);
+    if (!j?.ok) throw new Error('javob yo\'q');
+    state.ai = j; state.aiAt = Date.now();
+    state.news = (j.news || []).map(n => ({title: n.title, url: n.url, source: n.source, published_on: n.ts, s: n.s}));
+    if (state.last) state.last.news = state.news;
+    rebuild();
+  } catch (e) {
+    if (!state.ai) { $('ai-t').textContent = 'AI tahlili hozir olinmadi (' + (e?.message || 'xato') + '). Signallar AI\'siz hisoblanmoqda.'; }
+  } finally { aiBusy = false; }
+}
+function renderAI() {
+  const a = state.ai, box = $('ai'); if (!a) return;
+  box.style.display = 'block';
+  if (a.ai && a.summary_uz) {
+    $('ai-t').textContent = a.summary_uz;
+    const m = a.market, ml = m > 0.15 ? 'ijobiy' : m < -0.15 ? 'salbiy' : 'neytral';
+    $('ai-m').textContent = `Yangiliklarning bozorga ta'siri: ${ml} (${m > 0 ? '+' : ''}${m}). DeepSeek, ${tstr(Date.parse(a.at))}, ${a.news?.length || 0} ta sarlavha asosida.`;
+  } else {
+    $('ai-t').textContent = 'AI tahlili o\'chiq: ' + (a.reason || 'noma\'lum sabab') + '. Yangiliklar ro\'yxati pastda ko\'rsatilgan.';
+    $('ai-m').textContent = '';
+  }
+}
+
+function rebuild(doRender = true) {
+  const L = state.last; if (!L) return;
+  const r = build(L.list, histCache.s, L.fund, L.news);
+  state.coins = r.coins; state.model = r.model;
+  if (doRender) render();
+}
+
+function aggFunding(rows) {
+  const acc = {};
+  for (const r of rows) {
+    if (r.contract_type !== 'perpetual' || r.funding_rate == null || !r.index_id) continue;
+    const fr = +r.funding_rate, oi = +r.open_interest || 0;
+    if (!isFinite(fr) || Math.abs(fr) > 1 || oi < 1e6) continue;
+    const k = String(r.index_id).toUpperCase();
+    (acc[k] ||= {w: 0, s: 0}); acc[k].w += oi; acc[k].s += fr * oi;
+  }
+  const out = {}; for (const k in acc) if (acc[k].w > 0) out[k] = acc[k].s / acc[k].w;
+  return out;
+}
+
+function pickCoins(raw) {
+  const seen = new Set();
+  return raw.filter(c => {
+    if (SKIP.has(c.id) || BADNAME.test(c.name) || /usd/i.test(c.symbol)) return false;
+    const sym = c.symbol.toUpperCase(); if (seen.has(sym)) return false;
+    const sp = c.sparkline_in_7d?.price || [];
+    if (sp.length < 100 || !(c.current_price > 0)) return false;
+    if ((c.total_volume || 0) < 15e6 || c.total_volume / Math.max(c.market_cap || 1, 1) < 0.005 || /[^a-z0-9]/i.test(c.symbol)) return false;
+    const lo = Math.min(...sp), hi = Math.max(...sp);
+    if (hi / lo < 1.04) return false;
+    seen.add(sym); return true;
+  }).slice(0, N_COINS);
+}
+
+/* ---------- model ---------- */
+function build(list, hs, fund, news) {
+  const now = Date.now(), nowH = Math.floor(now / 1000);
+  const items = list.map(c => {
+    const sym = c.symbol.toUpperCase(), sp = [...c.sparkline_in_7d.price.slice(0, -1), c.current_price];
+    let h = hs[c.id], ok = false;
+    if (h && !h.stale && !h.failed && h.c.length > 400) {
+      const end = h.t0 + h.c.length - 1, last = h.c[h.c.length - 1];
+      ok = nowHour() - end <= 2 && Math.abs(last / c.current_price - 1) < 0.06;
+    }
+    return {c, sym, sp, h: ok ? h : null};
+  });
+  const histCount = items.filter(x => x.h).length;
+  const fallback = histCount < 30;
+
+  /* common hourly timeline */
+  let T0, L;
+  if (!fallback) {
+    const ends = items.filter(x => x.h).map(x => x.h.t0 + x.h.c.length - 1);
+    const tEnd = Math.max(...ends); L = 2000; T0 = tEnd - (L - 1);
+  } else { L = Math.min(...items.map(x => x.sp.length)); }
+  const S = items.map(x => {
+    let c = new Array(L).fill(NaN), v = null;
+    if (!fallback && x.h) {
+      v = new Array(L).fill(0);
+      for (let i = 0; i < x.h.c.length; i++) { const k = x.h.t0 + i - T0; if (k >= 0 && k < L) { c[k] = x.h.c[i]; v[k] = x.h.v[i]; } }
+      for (let k = 1; k < L; k++) if (!isFinite(c[k]) && isFinite(c[k - 1]) && k > L - 4) c[k] = c[k - 1];
+    } else if (fallback) c = x.sp.slice(-L);
+    return prep(c, v);
+  });
+  const useVol = !fallback;
+
+  /* training rows: per hour, cross-sectional z of features and of forward relative return */
+  const rows = [], step = fallback ? 1 : 2, tMin = fallback ? Math.min(168, L - 60) : 170, hours = [];
+  const SS = fallback ? S.map(P => { const padN = 170; const c = [...new Array(padN).fill(P.c[0]), ...P.c]; return prep(c, null); }) : S;
+  const off = fallback ? 170 : 0;
+  for (let t = (fallback ? off + 72 : tMin); t <= (fallback ? off + L - 1 : L - 1) - HOR; t += step) {
+    const xs = [], ys = [];
+    for (const P of SS) { const f = featAt(P, t, useVol); const y = lr(P.c, t + HOR, HOR); if (f && isFinite(y)) { xs.push(f); ys.push(y); } }
+    if (xs.length < 15) continue;
+    const Z = FEAT.map(F => zs(xs.map(x => x[F.k])));
+    const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+    const yz = zs(ys.map(y => y - mean));
+    const hr = {t, items: []};
+    for (let j = 0; j < xs.length; j++) { const r = {t, x: FEAT.map((_, fi) => Z[fi][j]), y: yz[j], ret: ys[j], rel: ys[j] - mean}; rows.push(r); hr.items.push(r); }
+    hours.push(hr);
+  }
+  let model = {ok: false, w: FEAT.map(() => 0), fallback, histCount, trainDays: 0, testDays: 0};
+  if (hours.length >= 20) {
+    const split = hours[Math.floor(hours.length * 0.7)].t;
+    const train = rows.filter(r => r.t < split - HOR), test = hours.filter(h => h.t >= split);
+    const w1 = ridge(train, 0.15);
+    /* out-of-sample evaluation */
+    let bo = 0, bn = 0, so = 0, sn = 0, bu = 0, au = 0, an = 0, bret = 0, sret = 0;
+    const qb = Array.from({length: 5}, () => ({n: 0, up: 0, out: 0, ret: 0}));
+    for (const h of test) {
+      const pr = h.items.map(r => ({r, p: dot(w1, r.x)})).sort((a, b) => b.p - a.p), m = pr.length, k = Math.max(1, Math.round(m * 0.2));
+      pr.forEach((o, i) => {
+        const q = Math.min(4, Math.floor(i / m * 5)), B = qb[q]; B.n++; if (o.r.ret > 0) B.up++; if (o.r.rel > 0) B.out++; B.ret += o.r.ret;
+        an++; if (o.r.ret > 0) au++;
+        if (i < k) { bn++; if (o.r.rel > 0) bo++; if (o.r.ret > 0) bu++; bret += o.r.ret; }
+        if (i >= m - k) { sn++; if (o.r.rel < 0) so++; sret += o.r.ret; }
+      });
+    }
+    const w = ridge(rows, 0.15);
+    model = {ok: true, w, fallback, histCount, buyOut: bo / bn, sellUnder: so / sn, buyUp: bu / bn, allUp: au / an, spread: (bret / bn - sret / sn) * 100,
+      buyRet: bret / bn * 100, sellRet: sret / sn * 100, n: an, qb: qb.map(B => ({n: B.n, up: B.up / B.n, out: B.out / B.n, ret: B.ret / B.n * 100})),
+      trainDays: Math.round((split - hours[0].t) / 24), testDays: Math.round((hours[hours.length - 1].t - split) / 24) + 1};
+    model.edge = model.buyOut >= 0.53 && model.sellUnder >= 0.53 && model.spread > 0;
+  }
+
+  /* live scoring */
+  const live = [];
+  items.forEach((it, j) => {
+    let P = SS[j], i = fallback ? off + L - 1 : L - 1;
+    if (!fallback && !it.h) { const c = [...new Array(170).fill(it.sp[0]), ...it.sp]; P = prep(c, null); i = c.length - 1; }
+    const f = featAt(P, i, useVol);
+    if (f) live.push({it, f, P, i});
+  });
+  const Z = FEAT.map(F => zs(live.map(o => o.f[F.k])));
+  const fr = live.map(o => fund[o.it.sym]);
+  const frVals = fr.filter(x => x != null), frZ = frVals.length > 10 ? zs(fr.map(x => x ?? frVals.sort((a, b) => a - b)[frVals.length >> 1])) : fr.map(() => 0);
+  const coins = live.map((o, j) => {
+    const c = o.it.c, x = FEAT.map((_, fi) => Z[fi][j]);
+    const parts = FEAT.map((F, fi) => ({k: F.k, lb: F.lb, pts: model.w[fi] * x[fi], why: describe(F.k, o.f, o.P, o.i), rule: model.w[fi] >= 0 ? F.pos : F.neg}));
+    if (fr[j] != null) parts.push({k: 'fund', lb: 'Fyuchers funding', pts: -0.06 * frZ[j], why: `Funding ${fr[j].toFixed(3)}%` + (fr[j] > 0.03 ? ': long\'lar ko\'p' : fr[j] < -0.01 ? ': short\'lar ko\'p' : ': me\'yorida'), rule: fr[j] > 0.01 ? 'long\'lar haddan ko\'p bo\'lsa, tushish xavfi oshadi' : 'short\'lar ko\'p bo\'lsa, keskin ko\'tarilish ehtimoli oshadi'});
+    const aiC = state.ai?.ai ? state.ai.coins?.[o.it.sym] : null;
+    if (aiC) parts.push({k: 'ai', lb: 'AI yangilik tahlili', pts: 0.3 * aiC.s, why: 'AI: ' + (aiC.r || (aiC.s > 0 ? 'ijobiy yangiliklar' : 'salbiy yangiliklar')), rule: 'DeepSeek so\'nggi yangiliklarni o\'qib baholadi'});
+    const nn = state.ai?.ai ? {pos: 0, neg: 0} : coinNews(c, news, now);
+    if (nn.pos + nn.neg > 0) parts.push({k: 'news', lb: 'Yangiliklar', pts: clamp((nn.pos - nn.neg) * 0.05, -0.12, 0.12), why: `24 soatda ${nn.pos} ta ijobiy, ${nn.neg} ta salbiy sarlavha`, rule: 'ijobiy yangiliklar narxni qo\'llab-quvvatlaydi'});
+    const pred = parts.reduce((s, p) => s + p.pts, 0);
+    const p = o.it.sp, c24 = c.price_change_percentage_24h_in_currency ?? c.price_change_percentage_24h;
+    return {id: c.id, name: c.name, sym: o.it.sym, img: c.image, rank: c.market_cap_rank, price: c.current_price, mcap: c.market_cap, volume: c.total_volume,
+      c1: c.price_change_percentage_1h_in_currency, c24, c7: c.price_change_percentage_7d_in_currency, rsi: o.f.rsi, fund: fr[j], vol: o.f.vol, p, parts, pred, ath: c.ath_change_percentage, hist: !!o.it.h};
+  });
+  const m = coins.length, order = [...coins].sort((a, b) => b.pred - a.pred), k = Math.min(PICK, Math.floor(m / 3));
+  order.forEach((c, i) => {
+    c.score = m > 1 ? Math.round(100 * (m - 1 - i) / (m - 1)) : 50;
+    c.sig = i < k ? 'buy' : i >= m - k ? 'sell' : 'wait';
+    const q = Math.min(4, Math.floor(i / m * 5));
+    c.pUp = model.ok ? model.qb[q].up * 100 : null; c.pOut = model.ok ? model.qb[q].out * 100 : null;
+  });
+  return {coins, model, fallback, histCount};
+}
+
+function describe(k, f, P, i) {
+  const pc = x => pct((Math.exp(x) - 1) * 100);
+  switch (k) {
+    case 'r1': return `So'nggi 1 soatda ${pc(f.r1)}`;
+    case 'r6': return `So'nggi 6 soatda ${pc(f.r6)}`;
+    case 'r24': return `24 soatda ${pc(f.r24)}`;
+    case 'r72': return `3 kunda ${pc(f.r72)}`;
+    case 'r168': return `7 kunda ${pc(f.r168)}`;
+    case 'trend': return f.trend > 0.003 ? 'Qisqa trend yuqoriga (EMA12 > EMA48)' : f.trend < -0.003 ? 'Qisqa trend pastga (EMA12 < EMA48)' : 'Trend aniq emas';
+    case 'rsi': return `RSI ${f.rsi.toFixed(0)}` + (f.rsi > 70 ? ': qizigan' : f.rsi < 30 ? ': ko\'p sotilgan' : '');
+    case 'pos': return f.pos > 0.85 ? '7 kunlik eng yuqori nuqtaga yaqin' : f.pos < 0.15 ? '7 kunlik eng past nuqtaga yaqin' : `7 kunlik oraliqning ${Math.round(f.pos * 100)}% balandligida`;
+    case 'vol': return `Kunlik tebranish ±${(f.vol * Math.sqrt(24) * 100).toFixed(1)}%`;
+    case 'vr': return f.vr ? `Savdo hajmi odatdagidan ${Math.exp(f.vr).toFixed(1)}×` : 'Savdo hajmi ma\'lumoti yo\'q';
+  }
+  return '';
+}
+
+function coinNews(c, news, now) {
+  let pos = 0, neg = 0;
+  const sym = c.symbol.toUpperCase().replace(/[^A-Z0-9]/g, ''), nm = c.name.toLowerCase().replace(/[^a-z0-9 ]/g, '');
+  const re = new RegExp('\\b(' + (sym.length > 2 ? sym + '|' : '') + nm + ')\\b', 'i');
+  for (const n of news) {
+    if (now / 1000 - (n.published_on || 0) > 86400) continue;
+    const cats = String(n.categories || '').toUpperCase().split('|');
+    if (!cats.includes(sym) && !re.test(n.title || '')) continue;
+    const t = n.title || '';
+    if (POS.test(t) && !NEG.test(t)) pos++; else if (NEG.test(t) && !POS.test(t)) neg++;
+  }
+  return {pos, neg};
+}
+
+/* ---------- local history of live signals ---------- */
+function saveHistory() {
+  const h = readJ(HKEY, []), now = state.fetchedAt;
+  const lastT = h.length ? Math.max(...h.map(x => x.t)) : 0;
+  const groups = {};
+  for (const e of h) {
+    if (e.r == null) {
+      const c = state.coins.find(x => x.id === e.id), age = now - e.t;
+      if (age > 166 * H) e.r = 'x';
+      else if (c && age >= HOR * H) {
+        const idx = c.p.length - 1 - Math.round((now - (e.t + HOR * H)) / H);
+        if (idx >= 0 && idx < c.p.length) e.p24 = c.p[idx];
+      }
+    }
+    (groups[e.t] ||= []).push(e);
+  }
+  for (const t in groups) {
+    const g = groups[t].filter(e => e.p24 > 0); if (g.length < groups[t].length * 0.8 || g.length < 10) continue;
+    const mean = g.reduce((s, e) => s + Math.log(e.p24 / e.px), 0) / g.length;
+    for (const e of g) if (e.r == null) { const r = Math.log(e.p24 / e.px); e.mk = mean; e.r = e.s === 'buy' ? (r > mean ? 1 : 0) : e.s === 'sell' ? (r < mean ? 1 : 0) : 'w'; e.up = r > 0 ? 1 : 0; }
+  }
+  if (now - lastT >= 55 * 60 * 1000) for (const c of state.coins) h.push({t: now, id: c.id, sym: c.sym, px: c.price, sc: c.score, s: c.sig});
+  const cut = now - 30 * 24 * H;
+  writeJ(HKEY, h.filter(x => x.t > cut).slice(-8000));
+}
+
+/* ---------- render ---------- */
+function showErr(e) { const el = $('err'); el.style.display = e.length ? 'block' : 'none'; el.innerHTML = e.map(esc).join('<br>'); }
+const P0 = x => x == null ? '—' : Math.round(x) + '%';
+
+function render() {
+  const cs = state.coins, M = state.model, by = {buy: [], wait: [], sell: []};
+  cs.forEach(c => by[c.sig].push(c));
+  for (const k in by) by[k].sort((a, b) => k === 'sell' ? a.score - b.score : b.score - a.score);
+  const btc = cs.find(c => c.id === 'bitcoin'), mkt = state.glob?.market_cap_change_percentage_24h_usd;
+  const fg = state.fg?.v;
+  const avgUp = cs.length ? cs.filter(c => c.c24 > 0).length / cs.length : 0;
+  $('headline').textContent = by.buy[0] ? `Eng kuchli: ${by.buy.slice(0, 3).map(c => c.sym).join(', ')}. Eng zaif: ${by.sell.slice(0, 3).map(c => c.sym).join(', ')}` : 'Signallar hisoblanmoqda';
+  $('lead').textContent = (M?.ok ? (M.edge ? `Model tekshiruvda ustunlik ko'rsatdi: "olish" tanlovlari ${P0(M.buyOut * 100)} holatda bozordan yaxshi chiqdi. ` : `Diqqat: model hozir tekshiruvda aniq ustunlik ko'rsatmadi, signallarga ehtiyot bilan qarang. `) : '') +
+    `So'nggi 24 soatda ${cs.length} ta tangadan ${Math.round(avgUp * cs.length)} tasi o'sgan.`;
+  const warn = $('warn');
+  if (M?.ok && !M.edge) { warn.style.display = 'block'; warn.textContent = 'Model so\'nggi tekshiruv davrida tasodifiy tanlovdan yaxshi natija bermadi. Bu bozor tartibsiz harakatlanayotganini bildiradi. Bunday paytda signallarni faqat qo\'shimcha ma\'lumot sifatida ishlating.'; }
+  else warn.style.display = 'none';
+  $('k-fg').textContent = fg ?? '—';
+  $('k-fg2').textContent = fg == null ? '' : (fg < 25 ? 'Kuchli qo\'rquv' : fg < 45 ? 'Qo\'rquv' : fg <= 55 ? 'Neytral' : fg <= 75 ? 'Ochko\'zlik' : 'Kuchli ochko\'zlik') + (state.fgHist.length > 7 ? `, bir hafta oldin ${state.fgHist[7]}` : '');
+  $('k-mkt').textContent = mkt == null ? '—' : pct(mkt);
+  $('k-mkt2').textContent = state.glob ? 'Kapitalizatsiya ' + fmtBig(state.glob.total_market_cap?.usd || 0) + ', BTC ulushi ' + (state.glob.market_cap_percentage?.btc ?? 0).toFixed(1) + '%' : '';
+  $('k-btc').textContent = btc ? pct(btc.c24) : '—';
+  $('k-btc2').textContent = btc ? fmtP(btc.price) + ', ball ' + btc.score : '';
+  $('k-mod').textContent = M?.ok ? P0(M.buyOut * 100) : '—';
+  $('k-mod2').textContent = M?.ok ? `"olish" tanlovlari bozordan yaxshi chiqdi (tasodif: 50%)` : 'yetarli ma\'lumot yo\'q';
+  $('stamp').textContent = 'Yangilandi: ' + tstr(state.fetchedAt);
+  for (const k of ['buy', 'wait', 'sell']) {
+    $('n-' + k).textContent = by[k].length;
+    const lim = k === 'wait' ? 6 : 10, arr = by[k];
+    $('l-' + k).innerHTML = arr.length ? arr.slice(0, lim).map(card).join('') + (arr.length > lim ? `<button class="more" type="button" data-more="${k}">Yana ${arr.length - lim} ta</button>` : '') : '<p class="empty">Hozircha yo\'q</p>';
+  }
+  $('all-h').textContent = `Barcha ${cs.length} ta tanga`;
+  renderTable(); renderCheck(); renderHistory(); renderNews(); renderAI();
+  $('foot').textContent = `Manbalar: CoinGecko, alternative.me, yangiliklar saytlari, DeepSeek AI. Oxirgi yangilanish: ${tstr(state.fetchedAt)}. Keyingisi 5 daqiqadan keyin avtomatik.`;
+  if (state.sel) openDetail(state.sel, false);
+}
+
+function card(c) {
+  const top = [...c.parts].sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, 3);
+  return `<div class="coin" tabindex="0" data-id="${esc(c.id)}"><div class="h"><img src="${esc(c.img)}" alt="" loading="lazy"><span class="nm">${esc(c.name)} <span class="mute">${esc(c.sym)}</span></span><span class="sc" style="color:${SIG[c.sig].c}">${c.score}</span></div>
+  <div class="px">${fmtP(c.price)} · <span class="${cls(c.c24)}">${pct(c.c24)}</span> 24s · <span class="${cls(c.c7)}">${pct(c.c7)}</span> 7k</div>
+  <div class="bar"><i style="width:${Math.max(c.score, 3)}%;background:${SIG[c.sig].c}"></i></div>
+  ${c.pUp != null ? `<div class="pb">24 soatda o'sish ehtimoli <b>${P0(c.pUp)}</b> · bozordan yaxshi bo'lish <b>${P0(c.pOut)}</b></div>` : ''}
+  <ul>${top.map(x => `<li class="${x.pts > 0 ? 'p' : 'm'}">${esc(x.why)}</li>`).join('')}</ul></div>`;
+}
+
+function renderTable() {
+  const k = state.sortK, d = state.sortD;
+  const rows = [...state.coins].sort((a, b) => { const x = a[k], y = b[k]; if (typeof x === 'string') return d * x.localeCompare(y); return d * ((x ?? -1e9) - (y ?? -1e9)); });
+  document.querySelector('#tbl tbody').innerHTML = rows.map(c => `<tr tabindex="0" data-id="${esc(c.id)}"><td class="mute">${c.rank ?? ''}</td><td class="nm"><span class="nmw"><img src="${esc(c.img)}" alt="" loading="lazy">${esc(c.name)} <span class="mute">${esc(c.sym)}</span></span></td>
+  <td class="num"><b>${c.score}</b></td><td><span class="tag" style="background:${SIG[c.sig].c}">${SIG[c.sig].t}</span></td><td class="num">${P0(c.pUp)}</td><td class="num">${fmtP(c.price)}</td><td class="num ${cls(c.c1)}">${pct(c.c1)}</td><td class="num ${cls(c.c24)}">${pct(c.c24)}</td><td class="num ${cls(c.c7)}">${pct(c.c7)}</td>
+  <td class="num">${c.rsi.toFixed(0)}</td><td class="num">${c.fund == null ? '—' : c.fund.toFixed(3) + '%'}</td></tr>`).join('');
+}
+
+function renderCheck() {
+  const M = state.model;
+  if (!M?.ok) { $('bt').innerHTML = '<p class="empty">Tekshiruv uchun ma\'lumot yetarli emas.</p>'; $('cb').innerHTML = ''; $('rl').innerHTML = ''; return; }
+  $('bt-lead').textContent = `Model ${M.trainDays} kunlik tarixda o'qitildi, keyin u hech ko'rmagan oxirgi ${M.testDays} kunda soatma-soat tekshirildi (${M.n.toLocaleString('en-US')} ta holat). Har soatda eng yuqori 20% "olish", eng past 20% "sotish" deb olindi.`;
+  $('bt').innerHTML = `
+  <div class="stat"><span>"Olish" tanlovlari bozordan yaxshi chiqdi</span><b class="${M.buyOut >= 0.5 ? 'up' : 'dn'}">${P0(M.buyOut * 100)}</b><span>tasodifiy tanlovda 50%</span></div>
+  <div class="stat"><span>"Sotish" tanlovlari bozordan yomon chiqdi</span><b class="${M.sellUnder >= 0.5 ? 'up' : 'dn'}">${P0(M.sellUnder * 100)}</b><span>tasodifiy tanlovda 50%</span></div>
+  <div class="stat"><span>"Olish" tanlovlarida narx o'sdi</span><b>${P0(M.buyUp * 100)}</b><span>barcha tangalarda: ${P0(M.allUp * 100)}</span></div>
+  <div class="stat"><span>24 soatlik o'rtacha farq</span><b class="${cls(M.spread)}">${pct(M.spread, 2)}</b><span>"olish" ${pct(M.buyRet, 2)}, "sotish" ${pct(M.sellRet, 2)}</span></div>`;
+  $('bt-note').textContent = M.edge ? 'Model tekshiruvda tasodifdan yaxshiroq natija berdi. Lekin bu har bir signal to\'g\'ri chiqadi degani emas: foizlar ko\'p signallar bo\'yicha o\'rtacha natija.'
+    : 'Model tekshiruvda tasodifiy tanlovdan aniq yaxshi natija bermadi. Bu raqamlar 50% atrofida bo\'lsa, bozor hozir oldindan aytib bo\'lmaydigan holatda.' + (M.fallback ? ' Model faqat 7 kunlik ma\'lumotda o\'qitilgan.' : '');
+  const names = ['Eng yuqori 20% (ball 80–100)', '60–80', '40–60', '20–40', 'Eng past 20% (ball 0–20)'];
+  $('cb').innerHTML = M.qb.map((B, i) => `<div class="cb"><span>${names[i]}</span><div class="bar"><i style="width:${(B.up * 100).toFixed(0)}%;background:${i === 0 ? 'var(--up)' : i === 4 ? 'var(--dn)' : 'var(--wait)'}"></i></div><b class="num">${P0(B.up * 100)}</b></div>`).join('') +
+    `<p class="note">O'rtacha 24 soatlik natija: ${M.qb.map((B, i) => (i === 0 ? 'eng yuqori guruh ' : i === 4 ? 'eng past guruh ' : '') + pct(B.ret, 2)).filter((_, i) => i === 0 || i === 4).join(', ')}.</p>`;
+  const mx = Math.max(...M.w.map(Math.abs), 1e-9);
+  $('rl').innerHTML = FEAT.map((F, i) => ({F, w: M.w[i]})).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).map(({F, w}) =>
+    `<div class="rl"><div>${esc(F.lb)}<span>${esc(F.lb2)}: ${esc(w >= 0 ? F.pos : F.neg)}</span></div><div class="bar"><i style="width:${(Math.abs(w) / mx * 100).toFixed(0)}%;background:${w >= 0 ? 'var(--sky)' : 'var(--acc)'}"></i></div></div>`).join('');
+}
+
+function renderHistory() {
+  const h = readJ(HKEY, []), ev = h.filter(x => x.r === 0 || x.r === 1);
+  const g = s => { const a = ev.filter(x => x.s === s); return {n: a.length, ok: a.filter(x => x.r === 1).length}; };
+  const b = g('buy'), s = g('sell');
+  const first = h.length ? Math.min(...h.map(x => x.t)) : null, waiting = h.filter(x => x.r == null).length;
+  $('hs').innerHTML = `
+  <div class="stat"><span>"Olish" signallari bozordan yaxshi chiqdi</span><b class="up">${b.n ? P0(b.ok / b.n * 100) : '—'}</b><span>${b.n} ta tekshirilgan signaldan ${b.ok} tasi</span></div>
+  <div class="stat"><span>"Sotish" signallari bozordan yomon chiqdi</span><b class="dn">${s.n ? P0(s.ok / s.n * 100) : '—'}</b><span>${s.n} ta tekshirilgan signaldan ${s.ok} tasi</span></div>
+  <div class="stat"><span>Saqlangan signallar</span><b>${h.length}</b><span>${first ? tstr(first) + ' dan beri; ' + waiting + ' tasi natijani kutmoqda' : 'Birinchi signallar hozir saqlandi'}</span></div>`;
+  const rows = ev.filter(x => x.s !== 'wait').sort((a, b) => b.t - a.t).slice(0, 14);
+  document.querySelector('#htbl tbody').innerHTML = rows.length ? rows.map(x => { const r = (x.p24 / x.px - 1) * 100, mk = (Math.exp(x.mk) - 1) * 100;
+    return `<tr><td>${tstr(x.t)}</td><td>${esc(x.sym)}</td><td><span class="tag" style="background:${SIG[x.s].c}">${SIG[x.s].t}</span></td><td class="num">${fmtP(x.px)}</td><td class="num ${cls(r)}">${fmtP(x.p24)} (${pct(r)})</td><td class="num ${cls(mk)}">${pct(mk)}</td><td>${x.r ? '<b class="up">To\'g\'ri</b>' : '<b class="dn">Noto\'g\'ri</b>'}</td></tr>`; }).join('')
+    : '<tr><td colspan="7" class="mute">Natijalar birinchi signallardan 24 soat o\'tgach shu yerda chiqadi.</td></tr>';
+}
+
+function renderNews() {
+  const n = state.news;
+  if (!n.length) { $('nlist').innerHTML = `<p class="empty">${location.protocol === 'file:' ? 'Yangiliklar va AI tahlili faqat sayt internetda ochilganda ishlaydi.' : 'Yangiliklar yuklanmoqda…'}</p>`; return; }
+  $('nlist').innerHTML = n.slice(0, 16).map(x => {
+    const t = x.title || '', s = x.s != null ? x.s : POS.test(t) && !NEG.test(t) ? 1 : NEG.test(t) && !POS.test(t) ? -1 : 0;
+    const url = /^https?:\/\//.test(x.url || '') ? x.url : '#';
+    return `<div class="nw"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(t)}</a><div class="m">${s ? `<span class="s ${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Ijobiy' : 'Salbiy'}</span> · ` : ''}${esc(x.source_info?.name || x.source || '')} · ${tstr((x.published_on || 0) * 1000)}</div></div>`;
+  }).join('');
+}
+
+function openDetail(id, scroll = true) {
+  const c = state.coins.find(x => x.id === id); if (!c) return;
+  state.sel = id; $('detail').hidden = false;
+  $('d-img').src = c.img; $('d-name').textContent = `${c.name} (${c.sym})`;
+  $('d-sig').textContent = SIG[c.sig].t; $('d-sig').style.background = SIG[c.sig].c;
+  $('d-score').textContent = `Ball: ${c.score}/100` + (c.pUp != null ? ` · 24 soatda o'sish ehtimoli ${P0(c.pUp)}` : '');
+  $('d-stats').innerHTML = [['Narx', fmtP(c.price)], ['24 soat', pct(c.c24)], ['7 kun', pct(c.c7)], ['Eng yuqoridan', pct(c.ath, 0)],
+    ['RSI (soatlik)', c.rsi.toFixed(0)], ['Kunlik tebranish', '±' + (c.vol * Math.sqrt(24) * 100).toFixed(1) + '%'], ['Hajm, 24 soat', fmtBig(c.volume)], ['Funding', c.fund == null ? '—' : c.fund.toFixed(3) + '%']]
+    .map(([a, b]) => `<div>${a}<b>${esc(b)}</b></div>`).join('');
+  const mx = Math.max(...c.parts.map(p => Math.abs(p.pts)), 1e-9);
+  $('d-factors').innerHTML = [...c.parts].sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).map(x => {
+    const w = Math.abs(x.pts) / mx * 50;
+    return `<div class="f"><div class="lb"><b>${esc(x.why)}</b><span>Qoida: ${esc(x.rule)}</span></div><div class="fb"><i style="${x.pts >= 0 ? 'left:50%' : 'right:50%'};width:${w.toFixed(1)}%;background:${x.pts >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><div class="v ${cls(x.pts)}">${x.pts > 0 ? '+' : ''}${(x.pts * 10).toFixed(1)}</div></div>`;
+  }).join('');
+  drawChart();
+  if (scroll) $('detail').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function drawChart() {
+  const c = state.coins.find(x => x.id === state.sel), svg = $('chart'); if (!c || $('detail').hidden) return;
+  const W = svg.clientWidth || 600, Hh = svg.clientHeight || 260, pl = 8, pr = 64, pt = 10, pb = 22;
+  const p = c.p, e12 = emaArr(p, 12), e48 = emaArr(p, 48), all = [...p, ...e48.slice(48)];
+  const lo = Math.min(...all), hi = Math.max(...all), n = p.length;
+  const X = i => pl + i / (n - 1) * (W - pl - pr), Y = v => pt + (1 - (v - lo) / (hi - lo || 1)) * (Hh - pt - pb);
+  const path = (a, s = 0) => a.slice(s).map((v, i) => (i ? 'L' : 'M') + X(i + s).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+  const ticks = [0, 0.5, 1].map(k => lo + (hi - lo) * k);
+  const days = [], step = W < 520 ? 48 : 24; for (let i = n - 1; i >= 0; i -= step) days.push(i);
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  svg.innerHTML = ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W - pr + 6}" y="${Y(v) + 4}" font-size="12" fill="var(--mute)">${esc(fmtP(v))}</text>`).join('') +
+    days.filter(i => X(i) > 24).map((i, k) => `<text x="${X(i)}" y="${Hh - 4}" font-size="12" fill="var(--mute)" text-anchor="middle">${k === 0 ? 'hozir' : '−' + k * step / 24 + ' kun'}</text>`).join('') +
+    `<path d="${path(e48, 24)}" fill="none" stroke="var(--acc)" stroke-width="2"/><path d="${path(e12, 6)}" fill="none" stroke="var(--sky)" stroke-width="2"/><path d="${path(p)}" fill="none" stroke="var(--ink)" stroke-width="2"/>` +
+    `<circle cx="${X(n - 1)}" cy="${Y(p[n - 1])}" r="4.5" fill="${SIG[c.sig].c}"/>`;
+}
+const ro = new ResizeObserver(drawChart); ro.observe($('chart'));
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-more]');
+  if (m) { const k = m.dataset.more, arr = state.coins.filter(c => c.sig === k).sort((a, b) => k === 'sell' ? a.score - b.score : b.score - a.score); $('l-' + k).innerHTML = arr.map(card).join(''); return; }
+  const t = e.target.closest('[data-id]'); if (t && !e.target.closest('a')) openDetail(t.dataset.id);
+  const th = e.target.closest('th[data-k]');
+  if (th) { const k = th.dataset.k; state.sortD = state.sortK === k ? -state.sortD : (k === 'name' || k === 'rank' ? 1 : -1); state.sortK = k; renderTable(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter') { const t = e.target.closest?.('[data-id]'); if (t) openDetail(t.dataset.id); } });
+$('refresh').addEventListener('click', load);
+$('clr').addEventListener('click', () => { writeJ(HKEY, []); if (state.coins.length) { saveHistory(); renderHistory(); } });
+setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+load();
+}
+</script>
+</body>
+</html>
