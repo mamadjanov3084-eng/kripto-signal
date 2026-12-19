@@ -249,10 +249,10 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color
     <details><summary>Ma'lumotlar qayerdan olinadi</summary>
       <ul>
         <li>Narxlar, hajm, 7 kunlik grafik va fyuchers funding: CoinGecko.</li>
-        <li>90 kunlik soatlik tarix (model o'qitish uchun): CoinGecko. U birinchi ochilishda bir marta yuklanadi, brauzerda saqlanadi va keyin har 5 daqiqada o'zi yangilanib boradi.</li>
+        <li>90 kunlik soatlik tarix (model o'qitish uchun): CoinGecko. U birinchi ochilishda bir marta yuklanadi, brauzerda saqlanadi va keyin har daqiqada o'zi yangilanib boradi.</li>
         <li>Qo'rquv va ochko'zlik indeksi: alternative.me.</li>
         <li>Yangiliklar: CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine. Ularni har soatda DeepSeek AI o'qib baholaydi. AI kaliti saytda emas, Cloudflare serverida yashirin saqlanadi.</li>
-        <li>Barcha manbalar bepul, kalit talab qilinmaydi. Narxlar har 5 daqiqada yangilanadi.</li>
+        <li>Barcha manbalar bepul, kalit talab qilinmaydi. Narxlar har daqiqada, umumiy bozor, funding va qo'rquv indeksi har 5 daqiqada yangilanadi. Model soatda bir marta qayta o'qitiladi.</li>
       </ul>
     </details>
     <details><summary>Muhim eslatma</summary>
@@ -272,7 +272,7 @@ const API = {
   ai: coins => '/api/ai?coins=' + encodeURIComponent(coins.join(',')),
   hist: id => `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=90`
 };
-const N_COINS = 50, PICK = 10, REFRESH_MS = 5 * 60 * 1000, H = 3600000;
+const N_COINS = 50, PICK = 10, REFRESH_MS = self.KSP_FAST ? 3000 : 60 * 1000, FULL_MS = self.KSP_FAST ? 9000 : 5 * 60 * 1000, H = 3600000;
 const hIn = h => h === 24 ? '1 kunda' : h === 72 ? '3 kunda' : h === 168 ? '7 kunda' : Math.round(h / 24) + ' kunda';
 const HKEY = 'ksp_history_v2', CKEY = 'ksp_cg_v1';
 const SKIP = new Set(['tether','usd-coin','dai','first-digital-usd','ethena-usde','usds','paypal-usd','true-usd','frax','usdd','wrapped-bitcoin','staked-ether','wrapped-steth','weth','wrapped-eeth','coinbase-wrapped-btc','binance-peg-weth','tether-gold','pax-gold','binance-bridged-usdt-bnb-smart-chain','blackrock-usd-institutional-digital-liquidity-fund','susds','ethena-staked-usde','jito-staked-sol','rocket-pool-eth','mantle-staked-ether','lombard-staked-btc','solv-btc','kelp-dao-restaked-eth','usd1-wlfi','leo-token','whitebit','global-dollar','ripple-usd','falcon-usd','usdtb','syrupusdc','spiko-us-t-bills-money-market-fund','spiko-eu-t-bills-money-market-fund','ondo-us-dollar-yield','hashnote-usyc','binance-staked-sol','marinade-staked-sol','renzo-restaked-eth','ether-fi-staked-eth','clbtc','coinbase-wrapped-staked-eth']);
@@ -399,7 +399,7 @@ function saveCache() {
   for (const k in histCache.s) { const x = histCache.s[k]; sm.s[k] = {t0: x.t0, c: x.c.map(v => +(+v).toPrecision(6)), v: x.v.map(v => Math.round(v)), fetched: x.fetched, failed: x.failed}; }
   writeJ(CKEY, sm);
 }
-let worker = null;
+let worker = null, modelCache = {}, lastFull = 0;
 function needsHistory(c) { const s = histCache.s[c.id]; return !s || (!s.failed && (s.stale || s.c.length < 400)); }
 async function historyWorker() {
   let delay = self.KSP_FAST ? 20 : 2500;
@@ -445,7 +445,10 @@ async function load() {
   const btn = $('refresh'); btn.disabled = true; btn.textContent = 'Yuklanmoqda…';
   const errs = [];
   try {
-    const [mk, gl, dv, fg] = await Promise.allSettled([getJSON(API.markets), getJSON(API.global), getJSON(API.deriv, 30000), getJSON(API.fng)]);
+    const full = Date.now() - lastFull >= FULL_MS - 5000, skip = Promise.reject(new Error('skip'));
+    skip.catch(() => {});
+    const [mk, gl, dv, fg] = await Promise.allSettled([getJSON(API.markets), full ? getJSON(API.global) : skip, full ? getJSON(API.deriv, 30000) : skip, full ? getJSON(API.fng) : skip]);
+    if (full && gl.status === 'fulfilled') lastFull = Date.now();
     if (mk.status !== 'fulfilled' || !Array.isArray(mk.value)) {
       errs.push('CoinGecko narxlarni bermadi (' + (mk.reason?.message || 'xato') + '). Odatda bu bepul cheklov tufayli bo\'ladi; 1–2 daqiqadan keyin "Yangilash" ni bosing.');
       showErr(errs); return;
@@ -455,14 +458,14 @@ async function load() {
     let fund = {};
     if (dv.status === 'fulfilled' && Array.isArray(dv.value)) { fund = aggFunding(dv.value); state.fund = fund; } else if (state.fund) fund = state.fund; else if (!worker) errs.push('Fyuchers (funding) ma\'lumoti olinmadi.');
     let fgv = null, fgHist = [];
-    if (fg.status === 'fulfilled' && fg.value?.data?.length) { fgHist = fg.value.data.map(x => +x.value); fgv = {v: +fg.value.data[0].value}; } else errs.push('Qo\'rquv va ochko\'zlik indeksi olinmadi.');
+    if (fg.status === 'fulfilled' && fg.value?.data?.length) { fgHist = fg.value.data.map(x => +x.value); fgv = {v: +fg.value.data[0].value}; } else if (!state.fg) errs.push('Qo\'rquv va ochko\'zlik indeksi olinmadi.');
     const news = state.ai?.news || [];
 
     const list = pickCoins(mk.value);
     for (const id in histCache.s) if (histCache.s[id].failed && histCache.s[id].fetched < Date.now() - 6 * H) delete histCache.s[id];
     mergeSpark(histCache, list); saveCache();
     state.fetchedAt = Date.now();
-    state.glob = glob || state.glob; state.fg = fgv || state.fg; state.fgHist = fgHist; state.news = news;
+    state.glob = glob || state.glob; state.fg = fgv || state.fg; if (fgHist.length) state.fgHist = fgHist; state.news = news;
     state.last = {list, fund, news};
     rebuild(false);
     showErr(errs);
@@ -577,8 +580,10 @@ function build(list, hs, fund, news) {
   /* Per-hour feature snapshots (cross-sectional z-scores), computed once and reused for every horizon */
   const step = fallback ? 1 : 2, SS = fallback ? S.map(P => prep([...new Array(170).fill(P.c[0]), ...P.c], null)) : S;
   const off = fallback ? 170 : 0, tStart = fallback ? off + 72 : 170, tEnd = fallback ? off + L - 1 : L - 1;
+  /* the model is retrained once per hour (history is hourly); in between only the live scores change */
+  const mKey = [nowHour(), fallback, histCount, items.map(x => x.c.id).join(',')].join('|'), cached = modelCache.key === mKey;
   const snaps = [];
-  for (let t = tStart; t <= tEnd - 24; t += step) {
+  for (let t = tStart; !cached && t <= tEnd - 24; t += step) {
     const xs = [], idx = [];
     SS.forEach((P, j) => { const f = featAt(P, t, useVol); if (f) { xs.push(f); idx.push(j); } });
     if (xs.length < 15) continue;
@@ -627,7 +632,8 @@ function build(list, hs, fund, news) {
     return r;
   }
   let model = {ok: false, w: FEAT.map(() => 0), mask: FEAT.map(() => 1), fallback, histCount, h: 24, hName: hName(24), combos: []};
-  if (snaps.length >= 30) {
+  if (cached) model = modelCache.model;
+  else if (snaps.length >= 30) {
     const t0 = snaps[0].t, t1 = snaps[snaps.length - 1].t, vS = t0 + (t1 - t0) * 0.6, tS = t0 + (t1 - t0) * 0.8;
     const combos = [];
     for (const h of HORIZONS) {
@@ -652,6 +658,7 @@ function build(list, hs, fund, news) {
       model.buyOut = T.buyOut;
     }
   }
+  if (!cached) modelCache = {key: mKey, model};
 
   /* live scoring */
   const live = [];
@@ -773,7 +780,7 @@ function render() {
   $('k-btc2').textContent = btc ? fmtP(btc.price) + ', ball ' + btc.score : '';
   $('k-mod').textContent = M?.ok ? P0(M.hit * 100) : '—';
   $('k-mod2').textContent = M?.ok ? `${M.hName} signallar to'g'ri chiqdi (tasodif: 50%)` : 'yetarli ma\'lumot yo\'q';
-  $('stamp').textContent = 'Yangilandi: ' + tstr(state.fetchedAt);
+  $('stamp').textContent = 'Yangilandi: ' + tstr(state.fetchedAt) + ':' + pad(new Date(state.fetchedAt).getSeconds());
   for (const k of ['buy', 'wait', 'sell']) {
     $('n-' + k).textContent = by[k].length;
     const lim = k === 'wait' ? 6 : 10, arr = by[k];
@@ -783,7 +790,7 @@ function render() {
   $('sub-buy').textContent = `Keyingi ${hIn(HZ).replace('da', '')} ichida boshqalardan yaxshiroq bo'lishi kutilayotganlar`;
   $('sub-sell').textContent = `Keyingi ${hIn(HZ).replace('da', '')} ichida boshqalardan yomonroq bo'lishi kutilayotganlar`;
   renderTable(); renderCheck(); renderHistory(); renderNews(); renderAI();
-  $('foot').textContent = `Manbalar: CoinGecko, alternative.me, yangiliklar saytlari, DeepSeek AI. Oxirgi yangilanish: ${tstr(state.fetchedAt)}. Keyingisi 5 daqiqadan keyin avtomatik.`;
+  $('foot').textContent = `Manbalar: CoinGecko, alternative.me, yangiliklar saytlari, DeepSeek AI. Oxirgi yangilanish: ${tstr(state.fetchedAt)}. Narxlar har daqiqada, umumiy bozor ma'lumotlari har 5 daqiqada, AI tahlili har soatda yangilanadi.`;
   if (state.sel) openDetail(state.sel, false);
 }
 
